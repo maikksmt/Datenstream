@@ -18,8 +18,8 @@ Basisimages gegen die Release Notes und die eigenen Tests.
 
 | Paket | Grund | Wieder prüfen |
 | --- | --- | --- |
-| Django 6.1 | keine LTS-Reihe; 5.2 LTS erhält weiter Sicherheitsupdates | mit der nächsten LTS |
-| Python 3.15 | Celery nennt 3.13 als höchste unterstützte Version | wenn Celery folgt |
+| Django 6.1 | keine LTS-Reihe: Sicherheitsupdates bis Dezember 2027, 5.2 LTS bis April 2028; drf-spectacular nennt 6.1 noch nicht | mit 6.2 LTS (geplant April 2027) |
+| Python 3.15 | Celery 5.7, Kombu und Billiard nennen 3.14 als höchste unterstützte Version | wenn sie folgen; 3.14 wäre bis dahin der mögliche Zwischenschritt |
 | TypeScript 7 | openapi-typescript verlangt `^5`, typescript-eslint `<6.1` | wenn beide folgen |
 
 PostgreSQL-Hauptversionen nie nur über das Image wechseln; dafür ist ein eigener Umzug nötig.
