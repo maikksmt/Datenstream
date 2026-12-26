@@ -5,7 +5,7 @@ description = "Datenstream: modulare Datenplattform, erstes Modul PEGELONLINE"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "celery>=5.7.0,<5.8",
-    "django>=5.2.20,<5.3",
+    "django>=5.2.20,<6.2",
     "djangorestframework>=3.18.3,<3.19",
     "drf-spectacular[sidecar]>=0.30.0,<0.31",
     "gunicorn>=27.0.1,<28",
