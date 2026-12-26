@@ -70,5 +70,6 @@ löscht die Datenbank unwiderruflich und ist kein normaler Stop.
 | --- | --- |
 | „Erster Import“ bleibt stehen | `make logs`, dann `make check-data` |
 | „Abruf gestört“ | Netzwerkzugriff auf `pegelonline.wsv.de` prüfen; alte Werte bleiben sichtbar |
+| „password authentication failed“ | `.env` wurde neu erzeugt, die Datenbank kennt noch das alte Passwort: alte `.env` zurückholen |
 | Port belegt | `LOCAL_HTTP_PORT` in `.env` ändern |
 | Karte fehlt | Browser ohne WebGL 2 oder abgeschaltete Hardwarebeschleunigung |
