@@ -3,7 +3,7 @@
   "kind": "development-starter-kit",
   "repository": "maikksmt/Datenstream",
   "documentation_checked_on": "2026-12-26",
-  "runtime_implemented": false,
+  "runtime_implemented": true,
   "required_paths": [
     ".claude/agents/backend-developer.md",
     ".claude/agents/code-reviewer.md",
