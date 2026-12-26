@@ -1,3 +1,5 @@
+import contextlib
+
 from django.conf import settings
 from django.http import Http404, HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
@@ -102,6 +104,9 @@ class CallbackView(ControlView):
         except YouTubeError as exc:
             return rejected(str(exc), "fehler")
         audit.log("youtube_verbinden", request=request, target=connection, detail="verbunden")
+        # Nur Auskunft: Ein Fehler hier ändert nichts an der gelungenen Verbindung.
+        with contextlib.suppress(YouTubeError), GoogleClient() as client:
+            accounts.check_live_access(connection, client)
         return back("verbunden")
 
 
@@ -139,6 +144,23 @@ class WritesView(ConnectionView):
             target=row,
             detail="freigegeben" if enabled else "gesperrt",
         )
+        return Response(s.YouTubeSerializer(_data()).data)
+
+
+class LiveAccessView(ConnectionView):
+    audit_action = "youtube_freischaltung_pruefen"
+
+    @extend_schema(
+        operation_id="control_youtube_live_access",
+        summary="Livestream-Freischaltung des Kanals lesend prüfen",
+        description="Legt keine Sendung an und startet nichts.",
+        request=None,
+        responses=s.YouTubeSerializer,
+    )
+    def post(self, request, connection_id):
+        row = self.connection()
+        _external(accounts.check_live_access, row)
+        audit.log(self.audit_action, request=request, target=row, detail=row.live_access)
         return Response(s.YouTubeSerializer(_data()).data)
 
 

@@ -1013,6 +1013,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/control/youtube/connections/{connection_id}/live-access/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Livestream-Freischaltung des Kanals lesend prüfen
+         * @description Legt keine Sendung an und startet nichts.
+         */
+        post: operations["control_youtube_live_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/control/youtube/connections/{connection_id}/writes/": {
         parameters: {
             query?: never;
@@ -1335,6 +1355,10 @@ export interface components {
             status: components["schemas"]["ConnectionStatusEnum"];
             status_detail: string;
             writes_enabled: boolean;
+            live_access: components["schemas"]["LiveAccessEnum"];
+            readonly live_detail: string;
+            /** Format: date-time */
+            readonly live_checked_at: string | null;
             /** Format: date-time */
             readonly connected_at: string;
             /** Format: date-time */
@@ -1752,6 +1776,14 @@ export interface components {
          * @enum {string}
          */
         LevelEnum: "info" | "warning" | "error";
+        /**
+         * @description * `unknown` - unknown
+         *     * `available` - available
+         *     * `not_enabled` - not_enabled
+         *     * `blocked` - blocked
+         * @enum {string}
+         */
+        LiveAccessEnum: "unknown" | "available" | "not_enabled" | "blocked";
         LoginRequest: {
             username: string;
             password: string;
@@ -3946,6 +3978,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Disconnect"];
+                };
+            };
+        };
+    };
+    control_youtube_live_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
                 };
             };
         };

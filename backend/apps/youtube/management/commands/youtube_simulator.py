@@ -18,6 +18,7 @@ class Command(BaseCommand):
         simulator = YouTubeSimulator(
             sink_receives(os.environ.get("RTMP_SINK_API", "http://rtmp-sink:9997"))
         )
+        simulator.live_enabled = os.environ.get("SIMULATE_LIVE_NOT_ENABLED") != "true"
 
         class Handler(BaseHTTPRequestHandler):
             def _serve(self):

@@ -65,7 +65,9 @@ def open_rows():
 def run_sync(client: GoogleClient | None = None, now: datetime | None = None) -> None:
     """Ein Durchlauf über alle Kanäle; höchstens einer gleichzeitig."""
     now = now or timezone.now()
-    if not open_rows().exists() and not _verification_due(now).exists():
+    if not (
+        open_rows().exists() or _verification_due(now).exists() or _live_check_due(now).exists()
+    ):
         return
     try:
         with locks.job_lock(LOCK, LOCK_TTL) as renew, client or GoogleClient() as session:
@@ -80,6 +82,8 @@ def run_sync(client: GoogleClient | None = None, now: datetime | None = None) ->
                 _sync_connection(group[0].connection, group, session, now)
             for connection in _verification_due(now):
                 _guarded(lambda c=connection: accounts.verify(c, session))
+            for connection in _live_check_due(now):
+                _guarded(lambda c=connection: accounts.check_live_access(c, session))
     except locks.LockHeld:
         logger.debug("YouTube-Abgleich läuft bereits.")
 
@@ -87,6 +91,15 @@ def run_sync(client: GoogleClient | None = None, now: datetime | None = None) ->
 def _verification_due(now):
     return YouTubeConnection.objects.filter(
         status=YouTubeConnection.Status.CONNECTED, verified_at__lt=now - accounts.VERIFY_EVERY
+    )
+
+
+def _live_check_due(now):
+    """Solange die Freischaltung aussteht, genügt eine lesende Nachfrage je Stunde."""
+    return YouTubeConnection.objects.filter(
+        status=YouTubeConnection.Status.CONNECTED,
+        live_access=YouTubeConnection.LiveAccess.NOT_ENABLED,
+        live_checked_at__lt=now - accounts.LIVE_RECHECK,
     )
 
 
@@ -335,6 +348,8 @@ def _rejected(row, exc: Rejected, now) -> None:
         _retry_later(row, str(exc), now)
         return
     control.record(row.run, str(exc), level="error", source="youtube")
+    if exc.reason in accounts.LIVE_REASONS:
+        accounts.note_live_access(row.connection, exc.reason)
     if row.run.state == State.PREPARING:
         _note(row, str(exc))
         if row.external == External.PENDING:

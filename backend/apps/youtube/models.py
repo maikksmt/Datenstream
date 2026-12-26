@@ -9,6 +9,12 @@ class YouTubeConnection(models.Model):
         CONNECTED = "connected", "verbunden"
         REAUTH = "reauth_required", "neue Autorisierung nötig"
 
+    class LiveAccess(models.TextChoices):
+        UNKNOWN = "unknown", "noch nicht geprüft"
+        AVAILABLE = "available", "von YouTube nicht abgewiesen"
+        NOT_ENABLED = "not_enabled", "noch nicht freigeschaltet"
+        BLOCKED = "blocked", "von YouTube gesperrt"
+
     target = models.OneToOneField(
         StreamingTarget, on_delete=models.CASCADE, related_name="youtube", primary_key=True
     )
@@ -32,6 +38,11 @@ class YouTubeConnection(models.Model):
     )
     # Kanalangaben und Berechtigung werden spätestens alle 30 Tage erneut bestätigt.
     verified_at = models.DateTimeField("Zuletzt bestätigt")
+    # Livestreaming schaltet YouTube je Kanal frei, beim ersten Mal mit bis zu 24 h Wartezeit.
+    live_access = models.CharField(
+        "Livestream-Freischaltung", max_length=12, choices=LiveAccess, default=LiveAccess.UNKNOWN
+    )
+    live_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "YouTube-Verbindung"

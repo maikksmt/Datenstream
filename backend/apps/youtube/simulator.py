@@ -32,6 +32,7 @@ class YouTubeSimulator:
         self.refresh_tokens: set[str] = set()
         self.access_tokens: set[str] = set()
         self.calls: list[tuple[str, str]] = []
+        self.live_enabled = True  # Freischaltung des Kanals für Livestreams
         self.auto_settle = True  # „…Starting“ beim nächsten Lesen abschließen
         self._lock = threading.Lock()
 
@@ -61,6 +62,8 @@ class YouTubeSimulator:
         if token not in self.access_tokens:
             raise Reply(401, "authError")
         payload = json.loads(body) if body else {}
+        if not self.live_enabled and "liveBroadcasts" in path:
+            raise Reply(403, "liveStreamingNotEnabled")
         name = path.rsplit("/v3/", 1)[-1]
         actions = {
             ("GET", "channels"): self._channels,

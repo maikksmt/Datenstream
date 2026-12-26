@@ -289,6 +289,48 @@ def test_channel_without_live_permission(session, google_api):
     assert session.run.state == "failed"
     assert "freigeschaltet" in session.run.error
     assert session.row.external == "unused"
+    assert YouTubeConnection.objects.get().live_access == "not_enabled"
+
+
+def test_pending_activation_is_shown_and_blocks_only_broadcasts(
+    administrator, google_api, as_user, profile
+):
+    google_api.simulator.live_enabled = False
+    api = as_user(administrator)
+    steps = {step["key"]: step for step in api.get("setup/").json()["steps"]}
+    assert steps["youtube"]["detail"] == "Noch kein Kanal autorisiert."
+    assert steps["youtube_live"]["state"] == "optional"
+
+    authorize(api, google_api)
+    row = YouTubeConnection.objects.get()
+    assert (row.status, row.live_access) == ("connected", "not_enabled")
+    profile.target = row.target
+    profile.save()
+    steps = {step["key"]: step for step in api.get("setup/").json()["steps"]}
+    assert steps["youtube"]["state"] == "done"
+    assert "24 Stunden" in steps["youtube_live"]["detail"]
+    path = f"profiles/{profile.pk}/readiness/?kind="
+    checks = {c["key"]: c for c in api.get(f"{path}broadcast").json()["checks"]}
+    assert checks["youtube_enabled"]["ok"] is False
+    local = api.get(f"{path}local_test").json()["checks"]
+    assert not any(check["key"].startswith("youtube") for check in local)
+
+    google_api.simulator.live_enabled = True
+    sync.run_sync(now=timezone.now() + timedelta(minutes=30))
+    row.refresh_from_db()
+    assert row.live_access == "not_enabled"
+    sync.run_sync(now=timezone.now() + timedelta(minutes=61))
+    row.refresh_from_db()
+    assert row.live_access == "available"
+    assert google_api.writes() == []
+
+
+def test_activation_can_be_checked_on_request(connection, google_api, administrator, as_user):
+    google_api.simulator.live_enabled = False
+    url = f"youtube/connections/{connection.pk}/live-access/"
+    body = as_user(administrator).post(url).json()
+    assert body["connections"][0]["live_access"] == "not_enabled"
+    assert google_api.writes() == []
 
 
 def test_revoked_authorization(session, google_api, viewer, as_user):

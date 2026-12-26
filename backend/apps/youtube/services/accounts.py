@@ -20,6 +20,11 @@ from .api import AuthorizationLost, GoogleClient, Rejected, Tokens
 SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 ATTEMPT_TTL = 600
 VERIFY_EVERY = timedelta(days=7)
+LIVE_RECHECK = timedelta(hours=1)
+LIVE_REASONS = {
+    "liveStreamingNotEnabled": YouTubeConnection.LiveAccess.NOT_ENABLED,
+    "livePermissionBlocked": YouTubeConnection.LiveAccess.BLOCKED,
+}
 
 
 class NotConfigured(Exception):
@@ -203,6 +208,33 @@ def verify(connection: YouTubeConnection, client: GoogleClient) -> None:
     connection.channel_title = items[0]["snippet"]["title"][:150]
     connection.verified_at = timezone.now()
     connection.save(update_fields=["channel_title", "verified_at"])
+
+
+def note_live_access(connection: YouTubeConnection, reason: str = "") -> None:
+    """Merkt sich, was YouTube zur Freischaltung geantwortet hat; leer bedeutet angenommen."""
+    state = LIVE_REASONS.get(reason) if reason else YouTubeConnection.LiveAccess.AVAILABLE
+    if state is None:
+        return
+    connection.live_access, connection.live_checked_at = state, timezone.now()
+    connection.save(update_fields=["live_access", "live_checked_at"])
+
+
+def check_live_access(connection: YouTubeConnection, client: GoogleClient) -> None:
+    """Fragt lesend, ob der Kanal live senden darf. Legt nichts an."""
+    try:
+        authorized_call(
+            connection,
+            client,
+            "GET",
+            "liveBroadcasts",
+            params={"part": "id", "broadcastStatus": "upcoming", "maxResults": 1},
+        )
+    except Rejected as exc:
+        if exc.reason not in LIVE_REASONS:
+            raise
+        note_live_access(connection, exc.reason)
+    else:
+        note_live_access(connection)
 
 
 def disconnect(connection: YouTubeConnection, client: GoogleClient) -> bool:

@@ -24,6 +24,17 @@ from . import accounts, crypto, quota
 External = YouTubeBroadcast.External
 
 
+Live = YouTubeConnection.LiveAccess
+LIVE_OK = {Live.UNKNOWN: None, Live.AVAILABLE: True, Live.NOT_ENABLED: False, Live.BLOCKED: False}
+LIVE_TEXT = {
+    Live.UNKNOWN: "Noch nicht geprüft; das ist erst mit verbundenem Kanal möglich.",
+    Live.AVAILABLE: "YouTube weist Livestreams dieses Kanals nicht ab.",
+    Live.NOT_ENABLED: "YouTube hat Livestreams für diesen Kanal noch nicht freigeschaltet. "
+    "Die erste Freischaltung dauert bis zu 24 Stunden; geprüft wird stündlich.",
+    Live.BLOCKED: "YouTube hat Livestreams für diesen Kanal gesperrt. Näheres in YouTube Studio.",
+}
+
+
 def connection_of(profile: StreamProfile) -> YouTubeConnection | None:
     return YouTubeConnection.objects.filter(target_id=profile.target_id).first()
 
@@ -33,6 +44,7 @@ def checks(profile: StreamProfile, config: dict) -> list[Check]:
     missing = accounts.missing_settings()
     connected = connection is not None and connection.status == YouTubeConnection.Status.CONNECTED
     writes = connected and connection.writes_enabled
+    live = connection.live_access if connected else Live.UNKNOWN
     budget = quota.state()
     privacy = {"private": "privat", "unlisted": "nicht gelistet", "public": "öffentlich"}
     return [
@@ -79,8 +91,9 @@ def checks(profile: StreamProfile, config: dict) -> list[Check]:
         Check(
             "youtube_enabled",
             "Livestreaming auf dem Kanal freigeschaltet",
-            None,
-            "Das zeigt sich erst beim Anlegen der Sendung.",
+            LIVE_OK[live],
+            LIVE_TEXT[live],
+            blocking=True,
         ),
     ]
 

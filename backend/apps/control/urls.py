@@ -60,5 +60,6 @@ urlpatterns = [
     path("youtube/connect/", youtube.ConnectView.as_view()),
     path("youtube/callback/", youtube.CallbackView.as_view()),
     path(f"{C}/writes/", youtube.WritesView.as_view()),
+    path(f"{C}/live-access/", youtube.LiveAccessView.as_view()),
     path(f"{C}/disconnect/", youtube.DisconnectView.as_view()),
 ]

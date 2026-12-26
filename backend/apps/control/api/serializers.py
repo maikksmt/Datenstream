@@ -675,8 +675,16 @@ class ConnectionSerializer(S.Serializer):
     status = S.ChoiceField(["connected", "reauth_required"])
     status_detail = S.CharField(allow_blank=True)
     writes_enabled = S.BooleanField()
+    live_access = S.ChoiceField(["unknown", "available", "not_enabled", "blocked"])
+    live_detail = S.SerializerMethodField()
+    live_checked_at = UtcDateTimeField(allow_null=True)
     connected_at = UtcDateTimeField()
     verified_at = UtcDateTimeField()
+
+    def get_live_detail(self, row) -> str:
+        from apps.youtube.services.provider import LIVE_TEXT
+
+        return LIVE_TEXT[row.live_access]
 
 
 class QuotaSerializer(S.Serializer):

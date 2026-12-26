@@ -584,6 +584,7 @@ class SetupView(ControlView):
     def get(self, request):
         from apps.youtube.models import YouTubeConnection
         from apps.youtube.services import accounts
+        from apps.youtube.services.provider import LIVE_TEXT
 
         now = clock.now()
         jobs = status.job_states(now)
@@ -591,7 +592,19 @@ class SetupView(ControlView):
         beats = telemetry.heartbeats(timezone.now())
         test = StreamRun.objects.filter(kind="local_test", probe__ok=True).first()
         missing = accounts.missing_settings()
-        connected = YouTubeConnection.objects.filter(status="connected").exists()
+        connections = list(YouTubeConnection.objects.order_by("channel_title"))
+        usable = [row for row in connections if row.status == "connected"]
+        connected = bool(usable)
+        # Bei mehreren Kanälen zählt, ob mindestens einer senden darf.
+        states = {row.live_access for row in usable}
+        order = ("available", "not_enabled", "blocked", "unknown")
+        live = next((state for state in order if state in states), "unknown")
+        if connected:
+            authorization = f"Verbunden: {', '.join(row.channel_title for row in usable)}."
+        elif connections:
+            authorization = "Die Autorisierung ist abgelaufen oder widerrufen. Bitte neu verbinden."
+        else:
+            authorization = "Noch kein Kanal autorisiert."
 
         def step(key, label, done, detail, href="", optional=False):
             state = "done" if done else "optional" if optional else "open"
@@ -660,16 +673,28 @@ class SetupView(ControlView):
                 "/control/profiles/",
             ),
             step(
+                "youtube_access",
+                "Google-Zugang hinterlegt",
+                not missing,
+                "Die Serverkonfiguration ist vollständig."
+                if not missing
+                else f"Nur für YouTube nötig. Auf dem Server fehlt: {', '.join(missing)}.",
+                "/control/youtube/",
+                optional=True,
+            ),
+            step(
                 "youtube",
-                "YouTube verbunden",
+                "YouTube-Kanal autorisiert",
                 connected,
-                "Ein Kanal ist verbunden."
-                if connected
-                else (
-                    f"Optional. In der Serverkonfiguration fehlt: {', '.join(missing)}."
-                    if missing
-                    else "Optional. Der Zugang ist eingerichtet, aber noch kein Kanal verbunden."
-                ),
+                authorization,
+                "/control/youtube/",
+                optional=True,
+            ),
+            step(
+                "youtube_live",
+                "Livestreams von YouTube freigeschaltet",
+                live == "available",
+                LIVE_TEXT[live],
                 "/control/youtube/",
                 optional=True,
             ),
