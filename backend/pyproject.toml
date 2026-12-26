@@ -1,0 +1,44 @@
+[project]
+name = "datenstream-backend"
+version = "0.1.0"
+description = "Datenstream: modulare Datenplattform, erstes Modul PEGELONLINE"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "celery>=5.7.0,<5.8",
+    "django>=5.2.20,<5.3",
+    "djangorestframework>=3.18.3,<3.19",
+    "drf-spectacular[sidecar]>=0.30.0,<0.31",
+    "gunicorn>=27.0.1,<28",
+    "httpx>=0.29.0,<0.30",
+    "psycopg[binary]>=3.3.11,<3.4",
+    "redis>=8.2.1,<9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0,<10",
+    "pytest-django>=4.14.0,<5",
+    "ruff>=0.17.8,<0.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ", "S", "C4", "SIM", "DTZ", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+addopts = "--strict-markers -m 'not live'"
+markers = ["live: echte Anfragen an PEGELONLINE; nur mit -m live"]

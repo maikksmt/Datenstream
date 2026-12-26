@@ -2,29 +2,24 @@
 
 ## Aktueller Stand
 
-- Phase: M0 — Development Starter Kit.
-- Anwendungscode: nicht implementiert.
-- Datenbankmigrationen/Lockfiles/Compose-Laufzeit: noch nicht vorhanden.
-- Lokal ausführbar: Kit-Validator, dessen Tests und sichere Dateiübernahmehilfe.
-- Kit in `maikksmt/Datenstream` übernommen (2026-12-26, Branch `claude/bold-cannon-9dk422`);
-  Zusammenführung nach `main` ist Sache des Inhabers.
+- Das Starter Kit (M0) ist in `main` enthalten (PRs #1 bis #3, Stand `a65233a`).
+- Die Anwendung entsteht auf dem Branch `claude/project-thread-oc30up`, ausgehend von
+  diesem `main`. Der frühere Einrichtungsbranch `claude/bold-cannon-9dk422` ist erledigt.
 - Produktionsdeployment/YouTube-Stream: nicht beauftragt und nicht ausgeführt.
 
 ## Nächster konkreter Schritt
 
-Eingerichteten Arbeitsbranch prüfen und als Basis übernehmen. Danach separat
-`prompts/01-build-mvp.md` in Claude Code beauftragen. M1 beginnt mit Repositoryanalyse und Kompatibilitätsprüfung. Alle
-Meilensteine anhand der tatsächlich vorhandenen Dateien bewerten.
+Frontend (M1/M5) auf Basis der vorhandenen API umsetzen.
 
 ## Meilensteine
 
 | Phase | Status |
 | --- | --- |
-| M0 | Kit übernommen; Prüfnachweis siehe KIT_VERIFICATION.md |
-| M1 | offen |
-| M2 | offen |
-| M3 | offen |
-| M4 | offen |
+| M0 | abgeschlossen und in `main`; siehe KIT_VERIFICATION.md |
+| M1 | in Arbeit: Backend, Settings, Lockfile und Compose vorhanden; Frontend offen |
+| M2 | umgesetzt, PostgreSQL/PostGIS-Tests bestanden |
+| M3 | umgesetzt, Tests ohne Live-API bestanden; echter Import noch offen |
+| M4 | umgesetzt, API- und Schematests bestanden |
 | M5 | offen |
 | M6 | offen |
 | M7 | offen |
