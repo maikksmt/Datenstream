@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError
 from django.db.models import F, Q, QuerySet
 
 from apps.dashboards.models import DashboardConfiguration
-from apps.datasources.adapters.contracts import SourceError, SourceUnavailable
+from apps.datasources.adapters.contracts import SourceError, SourceRateLimited, SourceUnavailable
 from apps.datasources.models import DataSource, ImportRun
 from apps.datasources.services import locks, runs
 from apps.datasources.services.runs import RunRecorder
@@ -86,7 +86,7 @@ def reconcile_series(
     for issue in batch.issues:
         run.error(issue.subject, issue.message)
 
-    with transaction.atomic():
+    with run.unit():
         locked = TimeSeries.objects.select_for_update().get(pk=series.pk)
         if locked.unit_conflict:
             run.error(subject, "Einheitenwechsel: Historie nicht gespeichert.")
@@ -123,6 +123,10 @@ def _advance_cursor(series: TimeSeries, window: Window, run: RunRecorder, now: d
         return
     until = series.history_reconciled_until
     if until is None:
+        config = settings.PEGELONLINE
+        if window.end - window.start < timedelta(hours=config["BOOTSTRAP_HOURS"]):
+            # Zu kurz für den Erstimport: Der nächste reguläre Lauf holt das ganze Fenster.
+            return
         series.history_reconciled_from = window.start
         series.history_reconciled_until = window.end
         return
@@ -147,6 +151,10 @@ def _process(rows, adapter, *, run, clock, hours=None, renew=None, max_seconds=N
             reconcile_series(series, adapter, run=run, now=clock(), hours=hours)
             run.add("series")
             consecutive = 0
+        except SourceRateLimited as exc:
+            # Die Quelle verlangt eine Pause; die Reihe bleibt fällig.
+            run.fail("quelle", str(exc))
+            break
         except SourceError as exc:
             _note_failure(series, str(exc), clock())
             run.error(series.station.external_id, str(exc))
@@ -157,6 +165,8 @@ def _process(rows, adapter, *, run, clock, hours=None, renew=None, max_seconds=N
         except DatabaseError as exc:
             _note_failure(series, type(exc).__name__, clock())
             run.error(series.station.external_id, f"Nicht gespeichert: {type(exc).__name__}")
+    if len(rows) >= MAX_CONSECUTIVE_FAILURES and not run.counts.get("series"):
+        run.fail("quelle", "Keine einzige Reihe konnte abgeglichen werden.")
     cache.invalidate()
 
 
@@ -178,7 +188,7 @@ def run_history(
 ) -> ImportRun:
     """Geplanter oder vollständiger manueller Abgleich; höchstens einer gleichzeitig."""
     with locks.job_lock(lock_name("history"), LOCK_TTL) as renew:
-        runs.mark_interrupted(source, ImportRun.Job.HISTORY)
+        runs.mark_interrupted(source, ImportRun.Job.HISTORY, older_than=LOCK_TTL)
         now = clock()
         rows = prioritized(due_series(source, now) if only_due else candidates(source), limit)
         with runs.record_run(source, ImportRun.Job.HISTORY, window_end=now) as run:

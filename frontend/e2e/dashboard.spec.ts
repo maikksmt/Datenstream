@@ -119,9 +119,20 @@ test('Serverausfall: letzter Stand bleibt sichtbar und altert, danach Erholung',
   await expect(page.locator('.pill')).toContainText('Offline', { timeout: 15_000 })
   await expect(page.locator('.focus-value strong')).toHaveText(value ?? '')
   await expect(page.getByText('! Wert ist veraltet')).toBeVisible({ timeout: 15_000 })
+  // Auch Kennzahlen, Legende und Ranglisten dürfen nicht als aktuell erscheinen.
+  await expect(page.locator('.kpi', { hasText: 'aktuell' })).toContainText('Stand 13:00 Uhr')
+  await expect(page.locator('.legend')).toContainText('Stand 13:00 Uhr')
+  await expect(page.locator('.ranking').first()).toContainText('Stand 13:00 Uhr')
   await expectNoClipping(page)
   down = false
   await expect(page.locator('.pill')).toContainText('Abruf läuft', { timeout: 25_000 })
+})
+
+test('Fehlender Programmteil: Hinweis und selbstständiges Neuladen', async ({ page }) => {
+  await page.route(/PegelDashboard/, (route) => route.abort(), { times: 1 })
+  await page.goto(STREAM)
+  await expect(page.getByRole('heading', { name: 'Anzeige unterbrochen' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pegelmonitor' })).toBeVisible({ timeout: 25_000 })
 })
 
 test('Server beim Start nicht erreichbar: Hinweis statt leerer Seite', async ({ page }) => {

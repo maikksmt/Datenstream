@@ -56,10 +56,11 @@ function Ranking({ title, symbol, note, entries, empty, onSelect }: ListProps) {
 interface Props {
   dashboard: Dashboard
   showTidal: boolean
+  asOf: string | null
   onSelect?: (id: string) => void
 }
 
-export function Rankings({ dashboard, showTidal, onSelect }: Props) {
+export function Rankings({ dashboard, showTidal, asOf, onSelect }: Props) {
   const { rankings, trend_counts: trend, history } = dashboard
   const empty = history.complete
     ? 'Derzeit keine vergleichbaren Messungen.'
@@ -70,7 +71,7 @@ export function Rankings({ dashboard, showTidal, onSelect }: Props) {
       <Ranking
         title="Stärkster Anstieg in 24 h"
         symbol="▲"
-        note={`${formatCount(trend.rising)} Pegel gestiegen, ohne Tidepegel`}
+        note={asOf ?? `${formatCount(trend.rising)} Pegel gestiegen, ohne Tidepegel`}
         entries={rankings.rising}
         empty={empty}
         onSelect={select}
@@ -78,7 +79,7 @@ export function Rankings({ dashboard, showTidal, onSelect }: Props) {
       <Ranking
         title="Stärkster Rückgang in 24 h"
         symbol="▼"
-        note={`${formatCount(trend.falling)} Pegel gefallen, ohne Tidepegel`}
+        note={asOf ?? `${formatCount(trend.falling)} Pegel gefallen, ohne Tidepegel`}
         entries={rankings.falling}
         empty={empty}
         onSelect={select}
@@ -87,7 +88,7 @@ export function Rankings({ dashboard, showTidal, onSelect }: Props) {
         <Ranking
           title="Tidepegel: Differenz zu gestern"
           symbol="≈"
-          note="abhängig von der Tidephase, kein Trend"
+          note={asOf ?? 'abhängig von der Tidephase, kein Trend'}
           entries={rankings.tidal}
           empty={empty}
           onSelect={select}

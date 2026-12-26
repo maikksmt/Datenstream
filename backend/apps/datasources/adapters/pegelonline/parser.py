@@ -33,6 +33,11 @@ def loads(content: bytes):
         raise SourceSchemaError("Antwort ist kein gültiges JSON.") from exc
 
 
+def _clean(value: str) -> str:
+    """PostgreSQL kann NUL-Zeichen weder in Text noch in JSONB speichern."""
+    return value.replace("\x00", "")
+
+
 def _text(data: dict, key: str, limit: int, *, required: bool = False) -> str:
     value = data.get(key)
     if value is None or value == "":
@@ -41,7 +46,7 @@ def _text(data: dict, key: str, limit: int, *, required: bool = False) -> str:
         return ""
     if not isinstance(value, str):
         raise ValueError(f"{key} ist kein Text")
-    value = value.strip().replace("\x00", "")
+    value = _clean(value).strip()
     if required and not value:
         raise ValueError(f"Pflichtfeld {key} fehlt")
     if len(value) > limit:
@@ -54,12 +59,15 @@ def _text(data: dict, key: str, limit: int, *, required: bool = False) -> str:
 def _decimal(value, key: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, Decimal):
         raise ValueError(f"{key} ist keine Zahl")
-    if not value.is_finite() or abs(value) >= MAX_ABS_VALUE:
-        raise ValueError(f"{key} liegt außerhalb des darstellbaren Bereichs")
+    if not value.is_finite():
+        raise ValueError(f"{key} ist nicht endlich")
     try:
-        return value.quantize(SIX_PLACES)
+        value = value.quantize(SIX_PLACES)
     except InvalidOperation as exc:
         raise ValueError(f"{key} ist nicht darstellbar") from exc
+    if abs(value) >= MAX_ABS_VALUE:
+        raise ValueError(f"{key} liegt außerhalb des darstellbaren Bereichs")
+    return value
 
 
 def parse_timestamp(value) -> datetime:
@@ -94,9 +102,11 @@ def _measurement(data) -> MeasurementRecord:
 def _plain(value):
     """Decimal ist nicht JSON-serialisierbar; Originalangaben als Text bewahren."""
     if isinstance(value, dict):
-        return {str(k): _plain(v) for k, v in value.items()}
+        return {_clean(str(k)): _plain(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_plain(v) for v in value]
+    if isinstance(value, str):
+        return _clean(value)
     return str(value) if isinstance(value, Decimal) else value
 
 
@@ -138,8 +148,8 @@ def _series(data, subject: str, issues: list[Issue]) -> SeriesRecord:
     comment = data.get("comment")
     if isinstance(comment, dict):
         comment = {
-            "short": str(comment.get("shortDescription") or "")[:200],
-            "long": str(comment.get("longDescription") or "")[:1000],
+            "short": _clean(str(comment.get("shortDescription") or ""))[:200],
+            "long": _clean(str(comment.get("longDescription") or ""))[:1000],
         }
     else:
         comment = None
@@ -233,7 +243,7 @@ def parse_stations(payload) -> StationBatch:
             continue
         seen.add(station.external_id)
         stations.append(station)
-    if items and not stations:
+    if not stations:
         raise SourceSchemaError("Keine einzige Station der Antwort war gültig.")
     return StationBatch(stations=tuple(stations), issues=tuple(issues))
 

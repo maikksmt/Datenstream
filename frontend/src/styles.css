@@ -370,7 +370,7 @@ h1 {
   white-space: nowrap;
 }
 
-.focus-value .aged {
+.aged {
   color: var(--soft);
 }
 

@@ -312,7 +312,7 @@ class StatusView(APIView):
     )
     def get(self, request):
         now = clock.now()
-        jobs, coverage = status.job_states(now), status.history_coverage()
+        jobs, coverage = status.job_states(now), status.history_coverage(now)
         data = {
             "generated_at": now,
             "data_mode": settings.DATA_MODE,

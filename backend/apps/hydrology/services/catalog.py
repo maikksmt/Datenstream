@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 
 from django.contrib.gis.geos import Point
 from django.db import DatabaseError, transaction
-from django.db.models import Max
 
 from apps.datasources.adapters.contracts import (
     ReferenceRecord,
@@ -132,6 +131,7 @@ def _save_station(source, record: StationRecord, parameters: dict, run: RunRecor
             "remark": record.remark,
             "active": True,
             "last_seen_at": now,
+            "missing_since": None,
         },
         create_defaults={
             "number": record.number,
@@ -185,6 +185,16 @@ def _save_station(source, record: StationRecord, parameters: dict, run: RunRecor
                 )
 
 
+def _deactivate_missing(source: DataSource, run: RunRecorder, now: datetime) -> None:
+    active = Station.objects.filter(source=source, active=True)
+    missing = active.filter(missing_since__lte=now - DEACTIVATE_AFTER)
+    # Verschwindet mehr als die Hälfte, ist eher die Quelle gestört als der Pegel abgebaut.
+    if missing.count() * 2 > active.count():
+        run.error("katalog", "Mehr als die Hälfte der Stationen fehlt; nichts deaktiviert.")
+        return
+    run.add("stations_deactivated", missing.update(active=False))
+
+
 def sync_catalog(source: DataSource, adapter, *, now: datetime) -> ImportRun:
     with locks.job_lock(lock_name("catalog"), LOCK_TTL) as renew:
         runs.mark_interrupted(source, ImportRun.Job.CATALOG)
@@ -193,8 +203,8 @@ def sync_catalog(source: DataSource, adapter, *, now: datetime) -> ImportRun:
             if batch.not_modified:
                 run.add("not_modified")
                 # Nur Stationen des zuletzt gelesenen Katalogs gelten weiter als gesehen.
-                seen = Station.objects.filter(source=source).aggregate(at=Max("last_seen_at"))["at"]
-                Station.objects.filter(source=source, last_seen_at=seen).update(last_seen_at=now)
+                Station.objects.filter(source=source, missing_since=None).update(last_seen_at=now)
+                _deactivate_missing(source, run, now)
                 return run.run
             for issue in batch.issues:
                 run.error(issue.subject, issue.message)
@@ -211,12 +221,10 @@ def sync_catalog(source: DataSource, adapter, *, now: datetime) -> ImportRun:
                     renew()
 
             if not run.error_count:
-                run.add(
-                    "stations_deactivated",
-                    Station.objects.filter(
-                        source=source, active=True, last_seen_at__lt=now - DEACTIVATE_AFTER
-                    ).update(active=False),
-                )
+                Station.objects.filter(
+                    source=source, missing_since=None, last_seen_at__lt=now
+                ).update(missing_since=now)
+                _deactivate_missing(source, run, now)
                 store_validators(source, "catalog", batch.validators)
             cache.invalidate()
     return run.run

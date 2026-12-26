@@ -1,7 +1,7 @@
 # Technologien und Versionsstrategie
 
-Stand der Dokumentationsprüfung: 2026-12-26. Keine Pakete wurden für eine
-Datenstream-Anwendung installiert; es gibt noch keine Anwendung-Lockfiles.
+Stand der Dokumentationsprüfung und Auflösung: 2026-12-26. Verbindlich sind die
+Lockfiles `backend/uv.lock` und `frontend/package-lock.json`.
 
 | Komponente | Festlegung | Umsetzungsprüfung |
 | --- | --- | --- |
@@ -48,9 +48,28 @@ nach gesondertem Test ergänzt werden. Docker dokumentiert beide als unterstütz
 Hosts. Die Python-Version kommt aus dem Container, nicht aus dem Host-Python.
 Quelle: [Docker auf Ubuntu](https://docs.docker.com/engine/install/ubuntu/).
 
-## Tatsächlich nachgewiesen
+## Aufgelöste Versionen
 
-Nur die Standardbibliotheks-Tools dieses Kits werden bei Auslieferung getestet.
-Versionsmatrix der Anwendung: **offen bis M1**. Claude-Code-Konfiguration ist
-nach offiziellen Formaten vorbereitet, aber kein erfolgreicher Lauf in einer
-konkreten Claude-Code-Installation wird vorweggenommen.
+| Bereich | Versionen |
+| --- | --- |
+| Backend | Python 3.13.18, Django 5.2.20, DRF 3.18.3, drf-spectacular 0.30.0, Celery 5.7.0, redis-py 8.2.1, HTTPX 0.29.0, psycopg 3.3.11, Gunicorn 27.0.1 |
+| Backend-Werkzeuge | uv 0.14.0, pytest 9.2.0, pytest-django 4.14.0, Ruff 0.17.8 |
+| Datenbank | PostgreSQL 17.12, PostGIS 3.7.0 (`postgis/postgis:17-3.7`, per Digest fixiert) |
+| Broker/Cache | Redis 8.12.2 (per Digest fixiert) |
+| Frontend | Node 24.24.0, React 19.3.1, TypeScript 5.9.3, Vite 8.4.6, MapLibre GL JS 6.23.1, ECharts 6.1.0 |
+| Frontend-Werkzeuge | Vitest 5.1.2, Playwright 1.63.0, ESLint 10.17.0, Prettier 3.10.3, openapi-typescript 7.13.0 |
+| Proxy | Caddy 2.11.9 |
+
+## Bewusste Abweichungen vom neuesten Stand
+
+- **PostGIS 3.7:** Die Django-5.2-Dokumentation nennt PostGIS 3.1 bis 3.4 als getestet und
+  neuere Versionen als „möglicherweise“ lauffähig. Images mit älterem PostGIS enthalten
+  aber veraltete PostgreSQL-17-Patches. Deshalb 3.7, abgesichert durch die eigenen Tests.
+- **TypeScript 5.9** statt 7: openapi-typescript verlangt `^5`, typescript-eslint `<6.1`.
+- **Playwright 1.63** statt 1.66: passt zum Browser der Entwicklungsumgebung.
+- **packaging** ist direkte Abhängigkeit: kombu importiert es für Redis, deklariert es aber
+  nicht. Ohne diese Zeile starten Worker und Beat im Produktionsimage nicht.
+- **Python 3.13:** von Django 5.2 (3.10 bis 3.14) und Celery (3.8 bis 3.13) unterstützt.
+
+MapLibre 6 benötigt WebGL 2. Fehlt es, zeigt das Dashboard einen Hinweis statt der Karte;
+alle übrigen Bereiche funktionieren weiter.

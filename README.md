@@ -1,94 +1,89 @@
 # Datenstream
 
 Modulare Datenplattform für deutschlandweite, videooptimierte Live-Dashboards.
-Erstes Modul: **PEGELONLINE / Pegelmonitor**.
+Erstes Modul: **Pegelmonitor** mit Wasserständen der Bundeswasserstraßen aus PEGELONLINE.
 
-## Status: Development Starter Kit
+Die Anwendung holt Stationen, aktuelle Werte und Verläufe regelmäßig ab, speichert sie in
+einer eigenen Datenbank und zeigt sie auf einer Deutschlandkarte. Eine Streamansicht in
+1920 × 1080 läuft ohne Bedienung und eignet sich als Browserquelle, etwa in OBS.
 
-Dieses Paket ist die vollständige Entwicklungsgrundlage, **noch keine ausführbare
-Django-Anwendung**. Es enthält Spezifikationen, Architekturentscheidungen,
-Claude-Code-Regeln, Skills, Agenten, Implementierungsaufträge und überprüfbare
-Abnahmekriterien. Anwendungscode entsteht im anschließenden Implementierungsschritt.
+**Kein Warnsystem.** Gezeigt werden ungeprüfte Rohdaten. MNW und MHW sind langjährige
+Kennwerte, keine Hochwasserstufen. Welche Teile womit geprüft sind, steht in
+[docs/PROGRESS.md](docs/PROGRESS.md).
 
-Das Zielrepository ist `maikksmt/Datenstream`. Der Inhalt dieses Pakets behauptet
-nicht, dass er bereits auf GitHub veröffentlicht wurde.
+## Schnellstart
 
-## Einrichtung nur mit dem iPhone
-
-Die [iPhone-Anleitung](START-HIER-IPHONE.md) führt vom ZIP-Upload auf GitHub
-zur Cloud-Sitzung in Claude Code. Der [Einrichtungsauftrag](prompts/00-import-starter-kit.md)
-übernimmt zunächst nur dieses Kit; die Anwendung wird anschließend separat beauftragt.
-
-## Mit Claude Code starten
-
-Nach Übernahme des Kits in den Repository-Checkout, Claude Code im Projektordner
-starten (Installation und Anmeldung werden vorausgesetzt):
+Benötigt werden Git, Make und Docker mit Compose-Plugin (Linux, macOS oder Windows mit
+WSL2). Konto und API-Schlüssel sind nicht nötig. Das PostGIS-Image gibt es nur für
+x86-64; auf Apple Silicon läuft es über die Emulation von Docker Desktop (nicht geprüft).
 
 ```bash
+git clone https://github.com/maikksmt/Datenstream.git
 cd Datenstream
-claude
+make bootstrap
 ```
 
-In der Sitzung diesen Auftrag senden:
+`make bootstrap` erzeugt eine lokale `.env` mit zufälligen Secrets, baut die Images,
+legt die Datenbank an, lädt Stationen und aktuelle Werte und startet alle Dienste.
+Danach öffnen:
 
-```text
-Lies CLAUDE.md und führe prompts/01-build-mvp.md aus. Analysiere zuerst den
-aktuellen Repository-Stand. Implementiere die Meilensteine mit Tests; bleibe
-nicht bei einem weiteren Plan stehen. Kein produktives Deployment und kein
-YouTube-Streamstart. Halte docs/PROGRESS.md mit tatsächlichen Ergebnissen aktuell.
+- Übersicht: <http://localhost:8080/>
+- Pegelmonitor: <http://localhost:8080/dashboards/pegel/>
+- Streamansicht: <http://localhost:8080/dashboards/pegel/?mode=stream>
+- API-Dokumentation: <http://localhost:8080/api/docs/>
+
+Den Verlauf der übrigen Stationen lädt der Worker nach. Wegen des bewusst kleinen
+Abrufbudgets dauert das etwa eine halbe Stunde; bis dahin steht „Historie im Aufbau“ im Bild.
+
+## Tägliche Befehle
+
+| Befehl | Zweck |
+| --- | --- |
+| `make up` / `make down` | starten / stoppen, Daten bleiben erhalten |
+| `make ps` / `make logs` | Zustand / Protokolle |
+| `make superuser` | Konto für <http://localhost:8080/admin/> anlegen |
+| `make check-data` | Datenalter und Importzustand |
+| `make demo-up` / `make demo-down` | Demo mit fiktiven Daten auf <http://localhost:8081> |
+| `make help` | alle Befehle |
+
+Die Demo hat eine eigene Datenbank und ist im Bild deutlich gekennzeichnet. Der
+Live-Betrieb fällt nie auf Demo-Daten zurück.
+
+## Tests
+
+```bash
+make lint            # Ruff und fehlende Migrationen
+make test            # Backend gegen PostgreSQL/PostGIS
+make frontend-test   # Typen, Lint, Format und Unit-Tests (Node auf dem Host)
+make e2e             # Browsertests gegen die Demo (Node und Playwright-Chromium)
+make kit-check       # Prüfungen des Starter Kits
 ```
 
-Werkzeugfreigaben bleiben wirksam. Vor ihrer Freigabe die Projektanweisungen prüfen.
-Für eine neue Sitzung: [Fortsetzungsauftrag](prompts/02-resume.md).
-Die Übernahme in einen vorhandenen Checkout erklärt [INSTALL.md](INSTALL.md).
+Kein Test ruft PEGELONLINE ab. Die getrennte Live-Probe beschreibt
+[docs/TESTING.md](docs/TESTING.md).
+
+## Später auf Ubuntu
+
+Für den Serverbetrieb gibt es `compose.production.yaml` mit Caddy und HTTPS. Der Stack
+wurde lokal geprüft, aber noch auf keinem Server ausgerollt:
+[docs/DEPLOYMENT_UBUNTU.md](docs/DEPLOYMENT_UBUNTU.md). GitHub dient nur als Repository
+und CI; GitHub Pages kann das Backend nicht betreiben.
 
 ## Orientierung
 
 | Bereich | Einstieg |
 | --- | --- |
 | Ziele und Abnahme | [Anforderungen](docs/REQUIREMENTS.md), [Roadmap](docs/ROADMAP.md) |
-| Architektur und Versionen | [Architektur](docs/ARCHITECTURE.md), [Technologie-Strategie](docs/TECH_STACK.md) |
+| Architektur und Versionen | [Architektur](docs/ARCHITECTURE.md), [Technologien](docs/TECH_STACK.md) |
 | PEGELONLINE | [Schnittstelle](docs/PEGELONLINE.md), [Datenmodell](docs/DATA_MODEL.md) |
-| API und Oberfläche | [API-Vertrag](docs/API_SPECIFICATION.md), [Dashboard](docs/DASHBOARD_SPECIFICATION.md) |
-| Lokal und Ubuntu | [Lokaler Betrieb](docs/LOCAL_DEVELOPMENT.md), [Deployment](docs/DEPLOYMENT_UBUNTU.md) |
+| API und Oberfläche | [API](docs/API_SPECIFICATION.md), [Dashboard](docs/DASHBOARD_SPECIFICATION.md), [Streaming](docs/STREAMING.md) |
+| Betrieb | [Lokal](docs/LOCAL_DEVELOPMENT.md), [Ubuntu](docs/DEPLOYMENT_UBUNTU.md), [Betrieb](docs/OPERATIONS.md) |
 | Qualität und Sicherheit | [Tests](docs/TESTING.md), [Sicherheit](SECURITY.md) |
-| Agenten und Skills | [Arbeitsablauf](docs/AGENT_WORKFLOW.md), [CLAUDE.md](CLAUDE.md) |
-| Herkunft und Rechte | [Quellen](docs/SOURCES.md), [Datenquellen](docs/DATA_SOURCES.md), [Lizenzstatus](docs/LICENSING.md) |
-| Nachgewiesener Stand | [Fortschritt](docs/PROGRESS.md) |
+| Arbeit mit Claude Code | [Arbeitsablauf](docs/AGENT_WORKFLOW.md), [CLAUDE.md](CLAUDE.md), [iPhone-Anleitung](START-HIER-IPHONE.md), [INSTALL.md](INSTALL.md) |
+| Herkunft und Rechte | [Quellen](docs/SOURCES.md), [Datenquellen](docs/DATA_SOURCES.md), [Lizenzstatus](docs/LICENSING.md), [Hinweise Dritter](THIRD_PARTY_NOTICES.md) |
 
-## Zielsystem
+## Rechte
 
-Django 5.2 LTS und Django REST Framework, PostgreSQL/PostGIS, Celery und Redis;
-React/TypeScript mit MapLibre und ECharts. Entwicklung und späterer Betrieb auf
-einem Ubuntu-Server über Docker Compose. Versionsfamilien sind Entscheidungen,
-keine bereits installierten Abhängigkeiten. Konkrete Versionen und echte Lockfiles
-entstehen erst nach einer Kompatibilitätsprüfung.
-
-GitHub dient Versionsverwaltung und CI, nicht als Backend-Host. GitHub Pages ist
-statisches Hosting und betreibt die benötigten Backend-Prozesse nicht; siehe
-[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
-
-## Was heute ausführbar ist
-
-Python 3.11 oder neuer; keine Drittanbieterpakete:
-
-```bash
-python3 scripts/validate_starter_kit.py
-python3 -m unittest discover -s tests/starter_kit -v
-```
-
-Die mitgelieferte GitHub-Actions-Konfiguration prüft **nur das Starter-Kit**.
-Backend-, Frontend- und Containerprüfungen folgen während der Implementierung.
-Es gibt bewusst kein vorgetäuschtes `compose.yaml`, keine erfundenen Lockfiles
-und keine vermeintlichen Startbefehle für eine noch nicht implementierte Anwendung.
-
-## Fachliche Leitplanken
-
-Messzeit, Importzeit, Datenqualität und Aktualität werden getrennt geführt.
-Bundeswasserstraßen bilden nicht alle deutschen Gewässer ab. Aktuelle Einzelwerte
-ergeben keine vollständige Messreihe: Historienabrufe gehören zum MVP.
-Referenzwertüberschreitungen sind keine amtlichen Hochwasserwarnungen.
-Demo-Daten bleiben deutlich gekennzeichnet und von Live-Daten getrennt.
-
-Software-Lizenzentscheidung und tatsächliche Produktionsfreigabe bleiben beim
-Repository-Inhaber. Die Quellen, Annahmen und Grenzen sind dokumentiert.
+Eine Softwarelizenz ist noch nicht gewählt, siehe [Lizenzstatus](docs/LICENSING.md).
+Messdaten: WSV, PEGELONLINE, DL-DE-Zero-2.0. Karte: © BKG (2026) dl-de/by-2-0,
+Daten verändert.

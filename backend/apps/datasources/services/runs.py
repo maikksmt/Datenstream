@@ -2,7 +2,9 @@
 
 import logging
 from contextlib import contextmanager
+from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
 from ..adapters.contracts import SourceError
@@ -32,6 +34,17 @@ class RunRecorder:
         self.fatal = True
         self.error(subject, message)
 
+    @contextmanager
+    def unit(self):
+        """Transaktion, deren Zähler bei einem Rollback ebenfalls verfallen."""
+        saved = (dict(self.counts), list(self.errors), self.error_count)
+        try:
+            with transaction.atomic():
+                yield
+        except BaseException:
+            self.counts, self.errors, self.error_count = saved
+            raise
+
     def _status(self) -> str:
         if self.fatal:
             return ImportRun.Status.FAILED
@@ -53,11 +66,15 @@ class RunRecorder:
         )
 
 
-def mark_interrupted(source, job: str) -> int:
-    """Abgestürzte Läufe kenntlich machen. Nur mit gehaltener Jobsperre aufrufen."""
-    return ImportRun.objects.filter(source=source, job=job, status=ImportRun.Status.RUNNING).update(
-        status=ImportRun.Status.INTERRUPTED, finished_at=timezone.now()
-    )
+def mark_interrupted(source, job: str, *, older_than: timedelta = timedelta(0)) -> int:
+    """Abgestürzte Läufe kenntlich machen. Nur mit gehaltener Jobsperre aufrufen.
+
+    `older_than` schont Läufe, die ohne Jobsperre parallel arbeiten dürfen.
+    """
+    now = timezone.now()
+    return ImportRun.objects.filter(
+        source=source, job=job, status=ImportRun.Status.RUNNING, started_at__lte=now - older_than
+    ).update(status=ImportRun.Status.INTERRUPTED, finished_at=now)
 
 
 @contextmanager

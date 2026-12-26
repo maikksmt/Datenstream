@@ -1,7 +1,7 @@
 # Implementierungsroadmap
 
-Das Starter-Kit ist M0. Alle weiteren Meilensteine sind noch offen.
-Nicht bei Dokumentation stoppen: [MVP-Auftrag](../prompts/01-build-mvp.md).
+Tatsächlicher Stand je Meilenstein: [PROGRESS.md](PROGRESS.md).
+Auftrag: [prompts/01-build-mvp.md](../prompts/01-build-mvp.md).
 
 | Meilenstein | Ergebnis | Abnahme vor Abschluss |
 | --- | --- | --- |

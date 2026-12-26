@@ -88,6 +88,13 @@ def due_jobs(now: datetime) -> list[str]:
         or current_try <= now - timedelta(seconds=config["CURRENT_INTERVAL"]) + slack
     ) and not job_is_running("current"):
         jobs.append("current")
-    if not job_is_running("history") and history.due_series(source, now).exists():
+    failed = runs.filter(job=ImportRun.Job.HISTORY, status=ImportRun.Status.FAILED)
+    history_failed = failed.values_list("started_at", flat=True).first()
+    paused = (
+        history_failed is not None
+        and history_failed == last(ImportRun.Job.HISTORY)
+        and history_failed > now - RETRY_DELAY
+    )
+    if not paused and not job_is_running("history") and history.due_series(source, now).exists():
         jobs.append("history")
     return jobs

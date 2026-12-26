@@ -17,11 +17,10 @@ ungeprüft übernehmen. Das eigene Dashboard ist kein amtliches Warnangebot.
 
 ## Kartenbasiskarte
 
-MVP: lokal ausgelieferte, vereinfachte Deutschlandumrisse, optional Ländergrenzen.
-Vor Aufnahme eine offizielle geeignete Datenquelle wählen, Genauigkeit und Lizenz
-prüfen, heruntergeladenen Stand/URL/Prüfsumme dokumentieren. Kandidaten: BKG-
-Verwaltungsgebiete oder Natural Earth. **Noch keine Geometrien mitgeliefert und
-keine konkrete Geometriedatei rechtlich geprüft.**
+Lokal ausgelieferte, vereinfachte Landesflächen und Grenzen aus BKG VG2500 (Stand
+31.12.2025, dl-de/by-2-0). Prüfsumme, Bearbeitung und Quellenvermerk:
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Die Karte lädt keine Kacheln,
+Schriften oder Stile von fremden Servern.
 
 Keine stillschweigende Nutzung öffentlicher OSM-Tiles für 24/7-Video. Renderer,
 Geodaten, Tiles, Schriftarten und Symbole haben getrennte Nutzungsbedingungen.

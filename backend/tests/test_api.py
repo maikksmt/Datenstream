@@ -180,6 +180,10 @@ def test_hourly_aggregates(client, data):
         "expected": 4,
     }
     assert len(body["results"]) == 2
+    # Angeschnittene Gruppen erwarten nur Werte innerhalb des Fensters.
+    query = "?start=2026-01-14T10:30:00Z&end=2026-01-14T11:20:00Z"
+    body = client.get(url + query).json()
+    assert [(b["count"], b["expected"]) for b in body["results"]] == [(2, 2), (2, 2)]
     assert client.get(url + "?start=2025-01-01T00:00:00Z&resolution=day").status_code == 400
     assert client.get(url + "?start=2025-02-01T00:00:00Z").status_code == 400
     assert client.get(url + "?start=2025-02-01T00:00:00Z&resolution=day").status_code == 200

@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -173,3 +174,15 @@ def test_retry_after_formats():
     assert retry_after_seconds("-5", NOW) == 0
     assert retry_after_seconds("nan", NOW) is None
     assert retry_after_seconds("Unsinn", NOW) is None
+
+
+def test_values_and_texts_fit_the_database():
+    batch = parser.parse_measurements(
+        [{"timestamp": "2026-01-15T12:00:00Z", "value": Decimal("99999999.9999999")}], "x"
+    )
+    assert not batch.measurements and len(batch.issues) == 1
+    comment = {"shortDescription": "a\x00b", "longDescription": "\x00"}
+    data = station(ts=[series(comment=comment, gaugeZero={"unit": "m\x00"})])
+    parsed = parser.parse_stations(parser.loads(json.dumps([data]).encode())).stations[0]
+    assert parsed.series[0].comment == {"short": "ab", "long": ""}
+    assert parsed.series[0].gauge_zero == {"unit": "m"}

@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from itertools import batched
 
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError
 
 from apps.datasources.models import DataSource, ImportRun
 from apps.datasources.services import locks, runs
@@ -47,6 +47,9 @@ def fetch_current(source: DataSource, adapter, *, now: datetime) -> ImportRun:
             failed = False
             for chunk in batched(sorted(ids), CHUNK, strict=False):
                 failed |= not _store_chunk(chunk, ids, incoming, run, now)
+            if not any(run.counts.get(key) for key in ("created", "corrected", "unchanged")):
+                # Eine Antwort ohne brauchbaren Wert ist kein erfolgreicher Abruf.
+                run.fail("quelle", "Kein einziger aktueller Wert konnte übernommen werden.")
             if not failed and not batch.issues and len(ids) == len(incoming):
                 store_validators(source, "current", batch.validators)
             cache.invalidate()
@@ -55,7 +58,7 @@ def fetch_current(source: DataSource, adapter, *, now: datetime) -> ImportRun:
 
 def _store_chunk(chunk, ids, incoming, run, now) -> bool:
     try:
-        with transaction.atomic():
+        with run.unit():
             locked = list(
                 TimeSeries.objects.select_for_update().filter(id__in=chunk).order_by("id")
             )
@@ -89,5 +92,9 @@ def _store_chunk(chunk, ids, incoming, run, now) -> bool:
             )
         return True
     except DatabaseError as exc:
-        run.error("speicherung", f"Teilmenge nicht gespeichert: {type(exc).__name__}")
+        if len(chunk) > 1:
+            # Eine fehlerhafte Reihe darf die übrigen nicht mitreißen.
+            results = [_store_chunk((item,), ids, incoming, run, now) for item in chunk]
+            return all(results)
+        run.error(ids[chunk[0]], f"Nicht gespeichert: {type(exc).__name__}")
         return False

@@ -5,6 +5,8 @@ x-dev: &dev
     target: backend-dev
   image: datenstream-backend:dev
   volumes: ["./backend:/app"]
+  environment:
+    DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
 
 services:
   migrate: *dev

@@ -12,6 +12,7 @@ from .sources import WATER_LEVEL, visible_source_slug
 
 OK = (ImportRun.Status.SUCCEEDED, ImportRun.Status.PARTIAL)
 DAY = timedelta(hours=24)
+HISTORY_CURRENT_FOR = timedelta(hours=6)
 
 
 def source_info() -> dict | None:
@@ -54,8 +55,8 @@ def job_states(now: datetime) -> dict:
     }
 
 
-def history_coverage() -> dict:
-    """Anteil der Reihen mit mindestens 24 h abgeglichenem Zeitraum (keine Lückenfreiheit)."""
+def history_coverage(now: datetime) -> dict:
+    """Reihen mit mindestens 24 h aktuell abgeglichenem Zeitraum (keine Lückenfreiheit)."""
     row = TimeSeries.objects.filter(
         station__source__slug=visible_source_slug(),
         station__active=True,
@@ -64,7 +65,11 @@ def history_coverage() -> dict:
     ).aggregate(
         expected=Count("id"),
         ready=Count(
-            "id", filter=Q(history_reconciled_from__lte=F("history_reconciled_until") - DAY)
+            "id",
+            filter=Q(
+                history_reconciled_from__lte=F("history_reconciled_until") - DAY,
+                history_reconciled_until__gte=now - HISTORY_CURRENT_FOR,
+            ),
         ),
     )
     # Einzelne dauerhaft fehlerhafte Reihen sollen den Aufbauhinweis nicht ewig halten.
@@ -77,4 +82,6 @@ def system_state(jobs: dict, coverage: dict) -> str:
         return "initial"
     if jobs["current"]["state"] != "ok":
         return "degraded"
-    return "ok" if coverage["complete"] else "building"
+    if coverage["complete"]:
+        return "ok"
+    return "degraded" if jobs["history"]["state"] in {"failing", "delayed"} else "building"

@@ -24,7 +24,7 @@ class Command(BaseCommand):
         rows = list(water_level_series(now))
         freshness = Counter(row.freshness for row in rows)
         disturbed = sum(quality(row) == "disturbed" for row in rows)
-        jobs, coverage = status.job_states(now), status.history_coverage()
+        jobs, coverage = status.job_states(now), status.history_coverage(now)
         self.stdout.write(
             f"W-Reihen: {len(rows)}, frisch {freshness['fresh']}, alt {freshness['stale']}, "
             f"unbekannt {freshness['unknown']}, gestört {disturbed}"

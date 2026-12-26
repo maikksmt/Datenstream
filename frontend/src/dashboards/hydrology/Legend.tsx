@@ -6,10 +6,11 @@ import { REFERENCE_LABELS } from '../../lib/states'
 const ORDER = ['high', 'normal', 'low', 'unknown'] as const
 
 /** Legende mit Anzahlen; Zahlen betreffen nur frische Messwerte. */
-export function Legend({ dashboard }: { dashboard: Dashboard }) {
+export function Legend({ dashboard, asOf }: { dashboard: Dashboard; asOf: string | null }) {
   return (
     <aside className="legend" aria-label="Legende">
       <h2>Lage zu langjährigen Kennwerten</h2>
+      {asOf && <p className="warn-text">Anzahlen: {asOf}</p>}
       <ul>
         {ORDER.map((kind) => (
           <li key={kind}>

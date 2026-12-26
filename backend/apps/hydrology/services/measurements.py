@@ -44,14 +44,18 @@ def store(
     if not pending:
         return
 
-    times = [measured_at for _, measured_at in pending]
+    series_ids = {series_id for series_id, _ in pending}
+    times = {measured_at for _, measured_at in pending}
+    stored = Measurement.objects.filter(time_series_id__in=series_ids)
+    if len(series_ids) == 1:
+        stored = stored.filter(measured_at__range=(min(times), max(times)))
+    else:
+        # Sammelabruf: Einzelne Werte können Wochen alt sein. Ein gemeinsamer Bereich
+        # würde dann das halbe Archiv aller Reihen in den Speicher laden.
+        stored = stored.filter(measured_at__in=times)
     existing = {
         (row.time_series_id, row.measured_at): row
-        for row in Measurement.objects.filter(
-            time_series_id__in={series_id for series_id, _ in pending},
-            measured_at__gte=min(times),
-            measured_at__lte=max(times),
-        )
+        for row in stored
         if (row.time_series_id, row.measured_at) in pending
     }
 

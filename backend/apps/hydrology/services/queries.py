@@ -1,5 +1,6 @@
 """Lesezugriffe auf Messreihen."""
 
+import math
 from datetime import datetime
 
 from django.conf import settings
@@ -13,7 +14,8 @@ SELECT b.start,
        (array_agg(m.value ORDER BY m.measured_at))[1],
        (array_agg(m.value ORDER BY m.measured_at DESC))[1],
        count(*),
-       extract(epoch FROM b.finish - b.start) / 60
+       -- Randgruppen nur so weit zählen, wie das abgefragte Fenster reicht.
+       extract(epoch FROM least(b.finish, %(end)s) - greatest(b.start, %(start)s)) / 60
 FROM hydrology_measurement m
 CROSS JOIN LATERAL (
     SELECT date_trunc(%(unit)s, m.measured_at, %(zone)s) AS start,
@@ -65,7 +67,7 @@ def buckets(series: TimeSeries, start: datetime, end: datetime, resolution: str)
             "first": row[4],
             "last": row[5],
             "count": row[6],
-            "expected": int(row[7] // interval) if interval else None,
+            "expected": max(math.ceil(row[7] / interval), row[6]) if interval else None,
         }
         for row in rows
     ]

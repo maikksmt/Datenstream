@@ -1,6 +1,6 @@
 # Anforderungen und Abnahme
 
-Status: verbindlicher MVP-Zielvertrag, nicht implementiert.
+Status: verbindlicher MVP-Zielvertrag. Nachweise je Anforderung: [PROGRESS.md](PROGRESS.md).
 
 ## Produktziel
 

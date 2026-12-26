@@ -200,7 +200,7 @@ def test_rankings_separate_tidal_and_skip_unsuitable(make):
     assert names(data["rankings"]["rising"]) == ["PLUS50", "AUCH20", "PLUS20"]
     assert names(data["rankings"]["falling"]) == ["MINUS30"]
     assert names(data["rankings"]["tidal"]) == ["TIDE"]
-    assert data["trend_counts"] == {"rising": 5, "steady": 1, "falling": 1}
+    assert data["trend_counts"] == {"rising": 4, "steady": 1, "falling": 1}
     assert data["counts"]["with_change"] == 8
 
 
@@ -279,6 +279,15 @@ def test_failed_catalog_is_retried_with_delay(source):
     assert jobs.due_jobs(NOW + timedelta(minutes=5)) == ["catalog"]
 
 
+def test_failed_history_is_retried_with_delay(source, make):
+    make()
+    run_at(source, "catalog", 10)
+    run_at(source, "current", 1)
+    run_at(source, "history", 5, "failed")
+    assert jobs.due_jobs(NOW) == []
+    assert jobs.due_jobs(NOW + timedelta(minutes=5)) == ["current", "history"]
+
+
 def test_imports_respect_switches(source, settings):
     settings.PEGELONLINE = {**settings.PEGELONLINE, "ENABLED": False}
     assert jobs.due_jobs(NOW) == []
@@ -309,12 +318,20 @@ def test_system_state_progress(source, make):
     row = make([(0, 1)])
 
     def state():
-        return status.system_state(status.job_states(NOW), status.history_coverage())
+        return status.system_state(status.job_states(NOW), status.history_coverage(NOW))
 
     assert state() == "initial"
     run_at(source, "current", 1)
     assert state() == "building"
     row.history_reconciled_from, row.history_reconciled_until = NOW - 2 * DAY, NOW
+    row.save()
+    assert state() == "ok"
+    # Ein seit Stunden stehender Abgleich darf nicht als vollständig gelten.
+    row.history_reconciled_until = NOW - timedelta(hours=7)
+    row.save()
+    run_at(source, "history", 1, "failed")
+    assert state() == "degraded"
+    row.history_reconciled_until = NOW
     row.save()
     assert state() == "ok"
     run_at(source, "current", 0, "failed")

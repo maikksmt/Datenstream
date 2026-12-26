@@ -20,8 +20,7 @@ getrennt zu dokumentieren. Angaben zu fremden Daten sind keine eigene Rechtsbera
 Für jedes eingebundene Asset/Datenset: Name, Originalquelle, Download-/Versionsstand,
 Lizenz, erforderliche Attribution, Prüfsumme, Bearbeitungsschritte. Insbesondere
 Kartenumrisse, Bundesländer, Gewässerlinien, Schriftarten und Icons erfassen.
-Noch keine solchen externen Assets im Kit vorhanden.
+Das Register steht in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 Abhängigkeiten im Lockfile allein liefern nicht alle darstellungsbezogenen
-Lizenzhinweise. Später `THIRD_PARTY_NOTICES.md` aus tatsächlich verwendeten Quellen
-pflegen. Nie durch deaktivierte Attribution optisch „sauberer“ werden.
+Lizenzhinweise. `THIRD_PARTY_NOTICES.md` bei jedem neuen Asset pflegen. Nie durch deaktivierte Attribution optisch „sauberer“ werden.

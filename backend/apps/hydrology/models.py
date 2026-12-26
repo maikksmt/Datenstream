@@ -60,6 +60,9 @@ class Station(models.Model):
     tidal_updated_at = models.DateTimeField("Tidezuordnung vom", null=True, blank=True)
     first_seen_at = models.DateTimeField("Zuerst im Katalog")
     last_seen_at = models.DateTimeField("Zuletzt im Katalog")
+    missing_since = models.DateTimeField(
+        "fehlt im Katalog seit", null=True, blank=True, editable=False
+    )
 
     class Meta:
         verbose_name = "Station"

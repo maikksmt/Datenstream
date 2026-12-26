@@ -5,8 +5,10 @@ from decimal import Decimal
 import httpx
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, connection, transaction
+from django.db import DataError, IntegrityError, connection, transaction
+from django.utils import timezone
 
+from apps.datasources.adapters.contracts import SourceRateLimited
 from apps.datasources.models import HttpValidator, ImportRun
 from apps.datasources.services.locks import LockHeld, job_lock
 from apps.datasources.services.runs import record_run
@@ -61,7 +63,7 @@ def test_catalog_not_modified(source, upstream, adapter):
     upstream.stations, upstream.etag = [station()], '"1"'
     catalog.sync_catalog(source, adapter, now=NOW)
     run = catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=1))
-    assert run.counts == {"not_modified": 1}
+    assert run.counts == {"not_modified": 1, "stations_deactivated": 0}
     assert Station.objects.get().last_seen_at == NOW + timedelta(days=1)
 
 
@@ -125,6 +127,34 @@ def test_manual_tidal_classification_survives(source, upstream, adapter, loaded)
     assert Station.objects.get().tidal_classification == "tidal"
 
 
+def test_empty_catalog_is_an_error_and_changes_nothing(source, upstream, adapter, loaded):
+    upstream.stations = []
+    run = catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=30))
+    assert run.status == "failed"
+    assert Station.objects.get().active
+
+
+def test_first_absence_after_long_pause_does_not_deactivate(source, upstream, adapter):
+    upstream.stations = [station(), station(UUID_B, "B")]
+    catalog.sync_catalog(source, adapter, now=NOW)
+    upstream.stations = [station()]
+    catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=30))
+    assert Station.objects.filter(active=True).count() == 2
+    upstream.stations = [station(), station(UUID_B, "B")]
+    catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=31))
+    assert not Station.objects.exclude(missing_since=None).exists()
+
+
+def test_shrunken_catalog_does_not_deactivate_most_stations(source, upstream, adapter):
+    upstream.stations = [station(), station(UUID_B, "B"), station(UUID_C, "C")]
+    catalog.sync_catalog(source, adapter, now=NOW)
+    upstream.stations = [station()]
+    catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=1))
+    run = catalog.sync_catalog(source, adapter, now=NOW + timedelta(days=9))
+    assert run.status == "partial"
+    assert Station.objects.filter(active=True).count() == 3
+
+
 # --- Aktuelle Werte ------------------------------------------------------------------
 
 
@@ -176,7 +206,7 @@ def test_null_and_future_values_are_not_stored(source, upstream, adapter, loaded
     future = NOW + timedelta(hours=2)
     upstream.stations = [station(ts=[series(currentMeasurement=cur(future, 999.0))])]
     run = fetch(source, adapter, later)
-    assert run.status == "partial"
+    assert run.status == "failed"  # kein einziger brauchbarer Wert
     assert run.counts["quarantined_future"] == 1
     loaded.refresh_from_db()
     assert loaded.latest_value == 231
@@ -196,6 +226,59 @@ def test_partial_current_import_keeps_other_stations(source, upstream, adapter):
     assert sorted(Measurement.objects.values_list("value", flat=True)) == [1, 3]
 
 
+def test_old_current_value_does_not_load_the_archive(source, upstream, adapter, monkeypatch):
+    """Regression: Ein Wochen alter Sammelwert zog das Archiv aller Reihen in den Speicher."""
+    upstream.stations = [station(), station(UUID_B, "B")]
+    catalog.sync_catalog(source, adapter, now=NOW)
+    upstream.history[UUID_A] = points(NOW - timedelta(hours=40), [1.0] * 160)
+    reconcile(source, adapter)
+    upstream.stations = [
+        station(ts=[series(currentMeasurement=cur(value=1.0))]),
+        station(UUID_B, "B", ts=[series(currentMeasurement=cur(NOW - timedelta(days=60)))]),
+    ]
+    loaded_rows = []
+    original = Measurement.from_db.__func__
+
+    def counting(cls, *args):
+        loaded_rows.append(1)
+        return original(cls, *args)
+
+    monkeypatch.setattr(Measurement, "from_db", classmethod(counting))
+    run = fetch(source, adapter)
+    assert run.counts["created"] == 2
+    assert len(loaded_rows) <= 2
+
+
+def test_response_without_usable_values_is_no_success(source, upstream, adapter, loaded):
+    upstream.stations = [station(ts=[series(currentMeasurement=cur("15.01.2026 12:00"))])]
+    assert fetch(source, adapter).status == "failed"
+    upstream.stations = []
+    assert fetch(source, adapter).status == "failed"
+
+
+def test_one_unsaveable_series_does_not_block_its_chunk(
+    source, upstream, adapter, loaded, monkeypatch
+):
+    upstream.stations = [station(), station(UUID_B, "B")]
+    catalog.sync_catalog(source, adapter, now=NOW)
+    broken = TimeSeries.objects.get(station__external_id=UUID_B).id
+    original = current.store
+
+    def store(items, **kwargs):
+        original(items, **kwargs)
+        if any(item.id == broken for item, _ in items):
+            raise DataError("numeric field overflow")
+
+    monkeypatch.setattr(current, "store", store)
+    upstream.stations = [
+        station(ts=[series(currentMeasurement=cur(value=1.0))]),
+        station(UUID_B, "B", ts=[series(currentMeasurement=cur(value=2.0))]),
+    ]
+    run = fetch(source, adapter)
+    assert (run.status, run.counts["created"], run.error_count) == ("partial", 1, 1)
+    assert Measurement.objects.get().value == 1
+
+
 def test_unknown_station_waits_for_catalog(source, upstream, adapter, loaded):
     upstream.etag = '"n"'
     upstream.stations = [station(UUID_B, "NEU", ts=[series(currentMeasurement=cur())])]
@@ -210,7 +293,7 @@ def test_unit_change_blocks_series(source, upstream, adapter, loaded):
     fetch(source, adapter)
     later = NOW + timedelta(minutes=15)
     upstream.stations = [station(ts=[series(unit="m", currentMeasurement=cur(later, 2.3))])]
-    assert fetch(source, adapter, later).status == "partial"
+    assert fetch(source, adapter, later).status == "failed"
     loaded.refresh_from_db()
     assert (loaded.source_unit, loaded.unit_conflict, loaded.latest_value) == ("cm", "m", 231)
     assert Measurement.objects.count() == 1
@@ -326,6 +409,37 @@ def test_short_backfill_does_not_skip_an_outage(source, adapter, loaded):
     reconcile(source, adapter, later)
     loaded.refresh_from_db()
     assert loaded.history_reconciled_until == later
+
+
+def test_short_first_backfill_keeps_the_initial_window_due(source, upstream, adapter, loaded):
+    reconcile(source, adapter, hours=1)
+    loaded.refresh_from_db()
+    assert loaded.history_reconciled_until is None
+    reconcile(source, adapter)
+    assert upstream.requests[-1].url.params["start"] == (NOW - timedelta(hours=48)).isoformat()
+
+
+def test_rate_limit_pause_keeps_series_due(source, adapter, loaded, monkeypatch):
+    def paused(*args):
+        raise SourceRateLimited("Pause")
+
+    monkeypatch.setattr(adapter, "fetch_window", paused)
+    assert reconcile(source, adapter).status == "failed"
+    loaded.refresh_from_db()
+    assert loaded.history_checked_at is None
+
+
+def test_parallel_manual_run_is_not_marked_interrupted(source, adapter, loaded):
+    for minutes, expected in ((1, "running"), (30, "interrupted")):
+        run = ImportRun.objects.create(
+            source=source,
+            job="history",
+            status="running",
+            started_at=timezone.now() - timedelta(minutes=minutes),
+        )
+        reconcile(source, adapter)
+        run.refresh_from_db()
+        assert run.status == expected
 
 
 def test_run_stops_after_repeated_outage(source, upstream, adapter):

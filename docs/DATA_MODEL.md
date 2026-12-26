@@ -1,7 +1,6 @@
 # Datenmodell
 
-Status: fachlicher Zielentwurf. Django-Migrationen werden in M2 erzeugt, nicht
-hier vorgetäuscht. Fachliche Fremdschlüssel mit Indizes; konsequent timezone-aware.
+Status: umgesetzt, siehe `backend/apps/*/models.py` und Migrationen. Fachliche Fremdschlüssel mit Indizes; konsequent timezone-aware.
 
 | Modell | Kernfelder / Invarianten |
 | --- | --- |
@@ -15,6 +14,11 @@ hier vorgetäuscht. Fachliche Fremdschlüssel mit Indizes; konsequent timezone-a
 | MeasurementRevision | Messung, alter/neuer Wert und Quellmetadaten, ImportRun, received_at |
 | ReferenceValue | Zeitreihe, Code, Einheit, Wert, originale Gültigkeitsfelder, Inhaltsfingerprint, active |
 | DashboardConfiguration | eindeutiger slug, Titel, aktiv, validierte Fokusstationen/Layoutparameter |
+| HistoryGap | Zeitreihe und Zeitraum, der bei der Quelle nicht mehr abrufbar ist |
+| JobLock | Name, Eigentümer, Ablaufzeit; verhindert parallele gleiche Importe |
+| SourceThrottle | nächster erlaubter Abruf und Pause je Quelle, über alle Prozesse hinweg |
+| HttpValidator | ETag/Last-Modified für bedingte Abrufe |
+| Heartbeat | letztes Lebenszeichen von Beat und Worker |
 
 ## Identität und Constraints
 
@@ -60,7 +64,12 @@ Keine physische Stationslöschung allein wegen eines fehlgeschlagenen Abrufs.
 Messreihenhistorie zunächst ohne automatische Löschung. Retention nur als explizite,
 vorab gesicherte Betriebsentscheidung. Beispielszenario: 1.000 Reihen * 96
 Viertelstundenwerte * 365 Tage = 35.040.000 Messpunkte/Jahr; keine Aussage über
-tatsächlich vorhandene PEGELONLINE-Reihen. Queryplan und Speichernutzung messen.
+tatsächlich vorhandene PEGELONLINE-Reihen.
+
+**Gemessen am 2026-12-26:** 226 der 739 Reihen liefern minütlich. Daraus ergeben sich rund
+370.000 Werte je Tag (etwa 135 Millionen im Jahr) und bei rund 190 Byte je Wert samt Index
+etwa 70 MB je Tag oder 25 GB im Jahr. Vor dem Dauerbetrieb ist eine Entscheidung zur
+Aufbewahrung nötig; die Anwendung löscht nichts von selbst. Queryplan und Speichernutzung messen.
 Partitionierung/TimescaleDB erst per ADR bei belegtem Bedarf.
 
 API-Aggregationen enthalten Anzahl und zeitliche Abdeckung; Lücken nicht durch

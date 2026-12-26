@@ -4,13 +4,13 @@ import { useRotation, useSelection } from '../../hooks/useFocus'
 import { useNow } from '../../hooks/useNow'
 import { usePolling } from '../../hooks/usePolling'
 import { StreamStage } from '../../layouts/StreamStage'
-import { formatLevel, formatMeasuredAt } from '../../lib/format'
+import { formatLevel, formatMeasuredAt, formatTime } from '../../lib/format'
 import { GERMANY, GermanyMap, type Hover } from '../../maps/GermanyMap'
 import { useRegions } from '../../maps/regions'
 import { Controls } from './Controls'
 import { FocusPanel } from './FocusPanel'
 import { Footer } from './Footer'
-import { Header, noticeFor } from './Header'
+import { Header, OFFLINE_AFTER, noticeFor } from './Header'
 import { Kpis } from './Kpis'
 import { Legend } from './Legend'
 import { Rankings } from './Rankings'
@@ -32,6 +32,10 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
   const minute = Math.floor(now / 60_000) * 60_000
   const dashboard = snapshot?.dashboard ?? null
   const notice = noticeFor(dashboard, failures, receivedAt)
+  const asOf =
+    dashboard && failures >= OFFLINE_AFTER
+      ? `Stand ${formatTime(dashboard.generated_at)} Uhr`
+      : null
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [paused, setPaused] = useState(false)
@@ -101,15 +105,16 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
               </div>
             )}
           </div>
-          {dashboard && dashboard.counts.total > 0 && <Legend dashboard={dashboard} />}
+          {dashboard && dashboard.counts.total > 0 && <Legend dashboard={dashboard} asOf={asOf} />}
         </section>
         <div className="side">
           {dashboard && dashboard.counts.total > 0 ? (
             <>
-              <Kpis dashboard={dashboard} />
+              <Kpis dashboard={dashboard} asOf={asOf} />
               <Rankings
                 dashboard={dashboard}
                 showTidal={!stream}
+                asOf={asOf}
                 {...(!stream && { onSelect: select })}
               />
               {entry ? (

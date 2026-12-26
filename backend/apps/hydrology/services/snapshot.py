@@ -123,10 +123,14 @@ def build() -> tuple[dict, dict]:
     freshness = Counter(series.freshness for series in rows)
     qualities = Counter(quality(series) for series in rows)
     fresh_references = Counter(s.reference_state for s in rows if s.freshness == "fresh")
-    inland_changes = [changes[s.id].difference for s in rows if s.id in changes and not is_tidal(s)]
+    inland_changes = [
+        changes[s.id].difference
+        for s in rows
+        if s.id in changes and not is_tidal(s) and quality(s) == "unverified"
+    ]
     trend = Counter("rising" if c > 0 else "falling" if c < 0 else "steady" for c in inland_changes)
     jobs = status.job_states(now)
-    coverage = status.history_coverage()
+    coverage = status.history_coverage(now)
     features = [item for series in rows if (item := feature(series, now))]
     snapshot_id = clock.iso_z(now)
 
