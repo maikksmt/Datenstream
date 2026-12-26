@@ -266,5 +266,5 @@ jobs:
         run: |
           sudo ss -ltnp
           sudo nginx -t || true
-          sudo -iu datenstream sh -c 'docker ps -a; cd Datenstream && docker compose logs --tail=60; docker compose -p datenstream-demo logs --tail=60'
           sudo journalctl --no-pager -n 80 "_UID=$(id -u datenstream)"
+          sudo -iu datenstream sh -c 'docker ps -a; cd Datenstream && docker compose logs --tail=60; docker compose -p datenstream-demo logs --tail=60'

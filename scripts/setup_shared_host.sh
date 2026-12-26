@@ -124,7 +124,10 @@ EOF
         [ "$tries" -le 30 ] || fail "Die Benutzersitzung startet nicht."
         sleep 1
     done
-    as_account dockerd-rootless-setuptool.sh install
+    if ! as_account dockerd-rootless-setuptool.sh install; then
+        journalctl --no-pager -n 40 "_UID=$uid" >&2
+        fail "Docker startet nicht. Die Ursache steht in den Zeilen darüber; die anderen Anwendungen sind nicht betroffen."
+    fi
     as_account systemctl --user enable --now docker.service
     as_account docker info --format '{{.SecurityOptions}}' | grep -q rootless ||
         fail "Docker läuft nicht ohne Root-Rechte."
