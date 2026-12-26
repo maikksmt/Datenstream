@@ -14,7 +14,7 @@ fremden nginx-Seite durch. **Auf der Oracle-Instanz wurde noch nichts davon ausg
 | Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/) |
 | Geänderte Firewall | der Docker-Systemdienst ist vor der Installation gesperrt, es entstehen keine Regeln |
 | Neustart fremder Dienste durch die Paketinstallation | automatische Neustarts sind abgeschaltet; müsste ein vorhandenes Paket geändert werden, bricht das Skript vorher ab |
-| Defekte nginx-Konfiguration | nur eine eigene Datei; scheitert `nginx -t` oder antwortet die Seite danach nicht mit ihrem Zertifikat, wird sie wieder abgeschaltet |
+| Defekte nginx-Konfiguration | nur eine eigene Datei; bei jedem Fehler oder Abbruch stellt das Skript den vorherigen Zustand wieder her |
 | Falsche Standardseite | die eigene Datei wird als letzte geladen |
 | Fremde Besucher | zusätzliche Passwortabfrage vor der ganzen Webseite, dahinter die Anmeldung von Datenstream |
 | Offene Ports | Datenstream lauscht nur auf `127.0.0.1:8090` |
@@ -36,6 +36,10 @@ sudo sh setup_shared_host.sh konto 'ssh-ed25519 AAAA… mein-rechner'
 Angegeben wird der **öffentliche** Schlüssel (Datei mit der Endung `.pub`), am besten ein eigener
 nur für Datenstream. Danach funktioniert `ssh datenstream@SERVER`, sofern die SSH-Einstellungen
 des Servers die Anmeldung nicht auf bestimmte Konten beschränken.
+
+Bricht das Skript ab, weil vorhandene Pakete geändert werden müssten: **nicht** einfach `apt upgrade`
+ausführen, das kann nginx und die Datenbank der anderen Anwendungen neu starten. Zurückgeblieben
+sind dann nur die Docker-Paketquelle und die Sperre des Docker-Systemdienstes; beide stören nicht.
 
 ## 2. Datenstream starten
 
@@ -83,6 +87,10 @@ bestehende Verbindungen zu trennen. Vor der ganzen Seite steht eine zusätzliche
 Benutzer und Passwort zeigt das Skript **einmal** an. Ohne Passwort antwortet nur
 `/health/ready/`, damit eine Überwachung von außen möglich bleibt.
 
+Sind die vorhandenen Seiten an eine bestimmte Adresse gebunden, gehören `HTTPS_LISTEN=IP:443` und
+`HTTP_LISTEN=IP:80` vor den Befehl (`sudo HTTPS_LISTEN=… sh …`). Ist Port 8090 belegt, dort und in
+`.env` `SHARED_PORT` setzen.
+
 Konten, Sicherung, Aktualisierung und GitHub Actions funktionieren wie in
 [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md). `export COMPOSE_FILE=…` entfällt hier, der Wert kommt
 aus `.env`. Der Schlüssel für GitHub Actions gehört in die `authorized_keys` von `datenstream`,
@@ -96,16 +104,26 @@ Nach einem Neustart des Servers startet Docker für `datenstream` von selbst.
 systemctl show "user-$(id -u datenstream).slice" -p CPUQuotaPerSecUSec -p MemoryMax -p MemoryCurrent
 ```
 
-Die Werte stehen in `/etc/systemd/system/user-UID.slice.d/50-datenstream.conf`. Nach einer Änderung
-der Kernzahl den Schritt `konto` wiederholen.
+Die Werte stehen in `/etc/systemd/system/user-UID.slice.d/50-datenstream.conf`. Eigene Werte in
+eine Datei `60-eigene.conf` daneben schreiben, danach `sudo systemctl daemon-reload`; die 50er-Datei
+überschreibt jeder Aufruf von `konto`. Nach einer Änderung der Kernzahl `konto` wiederholen.
+
+Das Zertifikat für den SSH-Tunnel gilt 397 Tage. Erneuern: `secrets/tls` löschen,
+`scripts/init-tunnel.sh` ausführen, `docker compose restart proxy`.
 
 ## Wieder entfernen
 
-Vorher Daten sichern. Die letzte Zeile löscht alle Daten von Datenstream.
+Vorher Daten sichern. `userdel` löscht alle Daten von Datenstream.
 
 ```bash
 sudo rm /etc/nginx/sites-enabled/zz-datenstream.conf && sudo nginx -t && sudo systemctl reload nginx
-sudo rm -f /etc/nginx/datenstream.htpasswd
-sudo loginctl disable-linger datenstream && sudo systemctl stop "user@$(id -u datenstream).service"
+sudo certbot delete --cert-name datenstream.example.org
+sudo rm -rf /etc/nginx/sites-available/zz-datenstream.conf /etc/nginx/datenstream.htpasswd /var/www/datenstream-acme
+uid=$(id -u datenstream)
+sudo loginctl disable-linger datenstream && sudo systemctl stop "user@$uid.service"
 sudo userdel --remove datenstream
+sudo rm -r "/etc/systemd/system/user-$uid.slice.d" "/etc/systemd/system/user@$uid.service.d"
+sudo systemctl daemon-reload
 ```
+
+Die Docker-Pakete und ihre Paketquelle bleiben installiert, der Systemdienst bleibt gesperrt.

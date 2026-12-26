@@ -61,6 +61,11 @@ Demo-Stack mit zwei lokalen Streams 1080p30:
 Auf zwei Kerne begrenzt lief **ein** 1080p30-Stream stabil. Zwei zugleich erreichten dort die
 volle Bildrate nicht zuverlässig.
 
+Betrieb neben einer fremden nginx-Seite, CI auf Ubuntu 24.04 ARM64 (Job `shared-host`): eigener
+Benutzer ohne sudo, Docker ohne Root-Rechte, Firewall und nginx-Prozess unverändert, ein
+1080p30-Stream innerhalb von 1,5 Kernen mit 30 Bildern/s (76 % eines Kerns, 1,04 GB). Der Prozessor
+des Runners ist nicht der des Zielservers; dort wird neu gemessen.
+
 ## Abweichungen vom Auftrag
 
 - Zielprofil 1080p30 ist nur außerhalb der Instanz gemessen. Auf dem Server wird erneut

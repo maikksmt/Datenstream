@@ -11,8 +11,9 @@ set -eu
 
 account=datenstream
 port=${SHARED_PORT:-8090}
-# Nur nötig, wenn die vorhandenen Seiten an eine bestimmte Adresse gebunden sind (IP:443).
+# Nur nötig, wenn die vorhandenen Seiten an eine bestimmte Adresse gebunden sind (IP:443, IP:80).
 https_listen=${HTTPS_LISTEN:-443}
+http_listen=${HTTP_LISTEN:-80}
 packages="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     docker-ce-rootless-extras uidmap slirp4netns dbus-user-session git python3"
 site=/etc/nginx/sites-available/zz-datenstream.conf
@@ -39,7 +40,7 @@ install_only_new() {
     # „Inst name [alte Version] (neue …)“ ist eine Aktualisierung.
     if printf '%s\n' "$plan" | grep -qE '^Remv |^Inst [^ ]+ \['; then
         printf '%s\n' "$plan" | grep -E '^Remv |^Inst [^ ]+ \[' >&2
-        fail "Dafür müssten vorhandene Pakete geändert werden. Es wurde nichts installiert."
+        fail "Dafür müssten vorhandene Pakete geändert werden. Es wurde nichts installiert; weiter siehe docs/DEPLOYMENT_SHARED.md."
     fi
     apt-get install -y -q --no-upgrade --no-install-recommends "$@"
 }
@@ -91,12 +92,13 @@ EOF
     # Von /home geerbte Zugriffsregeln für andere Konten kann Docker hier nicht abbilden.
     if command -v setfacl > /dev/null; then setfacl --remove-all "/home/$account"; fi
     chmod 750 "/home/$account"
-    install -d -m 700 -o "$account" -g "$account" "/home/$account/.ssh"
-    keys=/home/$account/.ssh/authorized_keys
-    touch "$keys"
-    grep -qxF "$key" "$keys" || printf '%s\n' "$key" >> "$keys"
-    chown "$account:$account" "$keys"
-    chmod 600 "$keys"
+    # Als dieses Konto, nicht als root: Verknüpfungen in seinem Ordner führen dann nirgends hin,
+    # wo es nicht selbst schreiben darf.
+    # shellcheck disable=SC2016 # Ausgewertet wird erst in der inneren Shell
+    as_account sh -euc 'umask 077; mkdir -p .ssh; touch .ssh/authorized_keys
+        grep -qxF "$1" .ssh/authorized_keys || printf "%s\n" "$1" >> .ssh/authorized_keys
+        chmod 700 .ssh; chmod 600 .ssh/authorized_keys' sh "$key" ||
+        fail "Der Schlüssel ließ sich nicht eintragen."
 
     say "Obergrenzen für alles unter diesem Benutzer setzen, auch für Builds"
     install -d "/etc/systemd/system/user-$uid.slice.d" "/etc/systemd/system/user@$uid.service.d"
@@ -145,7 +147,7 @@ write_site() {
 # Von Datenstream angelegt. „zz“ hält die Datei hinter allen anderen, damit sie nie zur
 # Standardseite für unbekannte Hostnamen wird.
 server {
-    listen 80;
+    listen $http_listen;
     server_name $host;
     location /.well-known/acme-challenge/ { root $webroot; }
     location / { return 308 https://$host\$request_uri; }
@@ -183,16 +185,25 @@ server {
     }
 }
 EOF
-    } > "$site"
+    } > "$site.neu"
+    # Nie eine halbe Datei einbinden: nginx würde beim nächsten Start daran scheitern.
+    mv "$site.neu" "$site"
+}
+
+# Stellt bei jedem Abbruch den Zustand vor dem Aufruf wieder her.
+undo_site() {
+    [ -z "$finished" ] || return 0
+    if [ -e "$site.vorher" ]; then mv "$site.vorher" "$site"; else rm -f "$link"; fi
+    rm -f "$site.neu" "$webroot/.well-known/acme-challenge/datenstream-probe"
+    [ -z "$password" ] || rm -f "$passwords"
+    if nginx -t 2> /dev/null; then systemctl reload nginx; fi
+    say "Die nginx-Einstellungen sind wieder wie vor dem Aufruf." >&2
 }
 
 # Schaltet die eigene Seite nur frei, wenn die gesamte Konfiguration gültig ist.
 enable_site() {
     ln -sfn "$site" "$link"
-    if ! nginx -t; then
-        rm -f "$link"
-        fail "Die Konfiguration ist ungültig. Die eigene Seite ist wieder abgeschaltet, nginx lief unverändert weiter."
-    fi
+    nginx -t || fail "Die Konfiguration ist ungültig. nginx lief unverändert weiter."
     systemctl reload nginx
 }
 
@@ -205,6 +216,23 @@ create_password() {
     (umask 077 && printf '%s:%s\n' "$account" "$(printf '%s' "$password" | openssl passwd -6 -stdin)" > "$passwords")
     chown "root:${group:-www-data}" "$passwords"
     chmod 640 "$passwords"
+}
+
+# Prüft vor dem Zertifikat, ob nginx die neue Seite wirklich ausliefert.
+probe_answers() {
+    case $http_listen in *:*) address=$http_listen ;; *) address=127.0.0.1:$http_listen ;; esac
+    install -d "$webroot/.well-known/acme-challenge"
+    probe=$webroot/.well-known/acme-challenge/datenstream-probe
+    echo "$host" > "$probe"
+    tries=0 answer=
+    while [ "$tries" -lt 10 ] && [ "$answer" != "$host" ]; do
+        answer=$(curl -s --noproxy '*' --max-time 5 -H "Host: $host" \
+            "http://$address/.well-known/acme-challenge/datenstream-probe") || answer=
+        tries=$((tries + 1))
+        [ "$answer" = "$host" ] || sleep 1
+    done
+    rm -f "$probe"
+    [ "$answer" = "$host" ]
 }
 
 certificate() { openssl x509 -noout -fingerprint -sha256 2> /dev/null; }
@@ -240,7 +268,16 @@ setup_site() {
         fi
     done
 
-    webroot=/var/www/datenstream-acme
+    # Ein fremder Dienst auf dem Port bekäme sonst die Aufrufe.
+    if ss -ltnpH "sport = :$port" | grep -qv rootlesskit; then
+        fail "Port $port gehört einem anderen Dienst. Mit SHARED_PORT einen freien Port wählen, auch in .env."
+    fi
+
+    webroot=/var/www/datenstream-acme finished='' password=''
+    rm -f "$site.vorher"
+    if [ -e "$link" ]; then cp -p "$site" "$site.vorher"; fi
+    trap undo_site EXIT
+    trap 'exit 1' HUP INT TERM
     install -d "$webroot"
     if [ ! -s "/etc/letsencrypt/live/$host/fullchain.pem" ]; then
         printf '%s' "$mail" | grep -qxE '[^ @]+@[^ @]+\.[^ @]+' || fail "Bitte eine E-Mail-Adresse für das Zertifikat angeben."
@@ -248,22 +285,21 @@ setup_site() {
         say "Zertifikat für $host holen"
         write_site http
         enable_site
-        # Bearbeitet keine nginx-Dateien und berührt keine anderen Zertifikate.
+        probe_answers || fail "nginx liefert die neue Seite nicht aus. Sind die vorhandenen Seiten an eine Adresse gebunden, HTTP_LISTEN=IP:80 und HTTPS_LISTEN=IP:443 setzen."
+        # Bearbeitet keine nginx-Dateien, berührt keine anderen Zertifikate und führt jetzt keine
+        # Skripte aus, die für andere hinterlegt sind (bei Erneuerungen wie gewohnt).
         certbot certonly --non-interactive --agree-tos --email "$mail" --cert-name "$host" \
-            --webroot --webroot-path "$webroot" -d "$host" \
+            --webroot --webroot-path "$webroot" -d "$host" --no-directory-hooks \
             --deploy-hook 'nginx -t && systemctl reload nginx' ||
             fail "Kein Zertifikat erhalten. Zeigt $host schon auf diesen Server?"
     fi
     say "HTTPS-Seite für $host einschalten"
-    password=
     create_password
     write_site https
     enable_site
-    if ! site_answers; then
-        rm -f "$link"
-        nginx -t && systemctl reload nginx
-        fail "Die Seite antwortet nicht mit ihrem Zertifikat und ist wieder abgeschaltet. Hinweise: journalctl -u nginx, /var/log/nginx/error.log"
-    fi
+    site_answers || fail "Die Seite antwortet nicht mit ihrem Zertifikat. Hinweise: journalctl -u nginx, /var/log/nginx/error.log. Sind die vorhandenen Seiten an eine Adresse gebunden, HTTPS_LISTEN=IP:443 setzen."
+    finished=ja
+    rm -f "$site.vorher"
     say "Fertig: https://$host leitet an 127.0.0.1:$port weiter."
     if [ -n "$password" ]; then
         say "Vorgeschaltete Abfrage: Benutzer $account, Passwort $password"

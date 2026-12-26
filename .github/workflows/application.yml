@@ -201,17 +201,11 @@ jobs:
           sudo apt-get purge -y -q 'docker-*' containerd.io
           sudo rm -rf /var/run/docker.sock /etc/apt/sources.list.d/docker*
           sudo apt-get update -q
-          sudo apt-get install -y -q nginx-light
+          sudo apt-get install -y -q nginx-light certbot
           sudo rm -f /etc/nginx/sites-enabled/default
           printf 'server { listen 80; server_name nachbar.example.org; location / { return 200 "nachbar"; } }\n' |
             sudo tee /etc/nginx/sites-enabled/nachbar > /dev/null
           sudo systemctl restart nginx
-          sudo mkdir -p "/etc/letsencrypt/live/$SITE"
-          sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
-            -subj "/CN=$SITE" -addext "subjectAltName=DNS:$SITE" \
-            -keyout "/etc/letsencrypt/live/$SITE/privkey.pem" -out "/etc/letsencrypt/live/$SITE/fullchain.pem"
-          sudo cp "/etc/letsencrypt/live/$SITE/fullchain.pem" /tmp/site.crt
-          sudo chmod a+r /tmp/site.crt
           getfacl -p /home
           sudo iptables-save | grep -v '^[#:]' | sort > /tmp/firewall.before
           systemctl show nginx -p MainPID -p NRestarts > /tmp/nginx.before
@@ -221,6 +215,12 @@ jobs:
           sudo scripts/setup_shared_host.sh pruefen
           sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
           sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          # Eine Verknüpfung im Ordner des Kontos darf root nicht auf fremde Dateien lenken.
+          echo geheim | sudo install -m 600 /dev/stdin /root/fremd
+          sudo -iu datenstream sh -euc 'mv .ssh/authorized_keys keys; ln -s /root/fremd .ssh/authorized_keys'
+          if sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"; then exit 1; fi
+          test "$(sudo stat -c %U /root/fremd) $(sudo cat /root/fremd)" = 'root geheim'
+          sudo -iu datenstream mv keys .ssh/authorized_keys
           sudo iptables-save | grep -v '^[#:]' | sort | diff /tmp/firewall.before -
           systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
           test "$(sudo grep -c . /home/datenstream/.ssh/authorized_keys)" = 1
@@ -260,25 +260,18 @@ jobs:
           grep -q "$slice" /tmp/cgroup
       - name: Production stack behind nginx
         run: |
-          # 127.0.0.2:443 gehört dem Runner, deshalb scheitert Port 443 auf allen Adressen erst
-          # beim Neuladen. Das Skript muss das bemerken und die Seite zurücknehmen.
-          if sudo ss -ltnH 'sport = :443' | grep -q .; then
-            if sudo scripts/setup_shared_host.sh webseite "$SITE"; then exit 1; fi
-            test ! -e /etc/nginx/sites-enabled/zz-datenstream.conf
-            test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
-          fi
-          sudo HTTPS_LISTEN=127.0.0.1:443 scripts/setup_shared_host.sh webseite "$SITE" > /tmp/site.log
-          password=$(sed -n 's/.*Passwort \([A-Za-z0-9]\{24\}\)$/\1/p' /tmp/site.log)
-          test -n "$password"
-          # Ein zweiter Lauf ändert das Passwort nicht und zeigt es nicht noch einmal.
-          sudo HTTPS_LISTEN=127.0.0.1:443 scripts/setup_shared_host.sh webseite "$SITE" > /tmp/site2.log
-          if grep -q "$password" /tmp/site2.log; then exit 1; fi
           sudo -iu datenstream sh -eu <<'EOF'
           cd Datenstream
           sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e '/^PUBLIC_URL=/d' -e 's/compose.tunnel.yaml/compose.shared.yaml/' .env
           docker compose up -d --wait --wait-timeout 300
           EOF
-          get() { curl --silent --show-error --cacert /tmp/site.crt --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
+          # Zertifikat, Fehlschläge, Rücknahme und Erneuerung gegen einen lokalen Testserver.
+          image=ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+          sudo -iu datenstream sh -euc "docker create --name pebble $image > /dev/null; mkdir pebble; docker cp pebble:/app pebble/app; docker cp pebble:/test pebble/test; docker rm pebble > /dev/null"
+          sudo cp -r /home/datenstream/pebble /tmp/pebble
+          sudo tests/scripts/shared_site.sh /tmp/pebble "$SITE" 200
+          password=$(sudo cat /run/datenstream-test-password)
+          get() { curl --silent --show-error --insecure --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
           for path in / /control/ /admin/login/ /api/control/session/; do
             echo "$path"
             test "$(get "https://$SITE$path")" = 401
