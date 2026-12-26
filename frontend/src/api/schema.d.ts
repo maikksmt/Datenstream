@@ -228,7 +228,7 @@ export interface components {
             counts: components["schemas"]["Counts"];
             /** @description nur frische Messwerte */
             reference_counts: components["schemas"]["ReferenceCounts"];
-            /** @description 24-h-Änderung ohne Tidepegel */
+            /** @description 24-h-Änderung der Pegel ohne Tideeinfluss */
             trend_counts: components["schemas"]["TrendCounts"];
             rankings: components["schemas"]["Rankings"];
             focus: components["schemas"]["FocusEntry"][];
@@ -430,7 +430,7 @@ export interface components {
         Rankings: {
             rising: components["schemas"]["RankingEntry"][];
             falling: components["schemas"]["RankingEntry"][];
-            /** @description Tidepegel, getrennt geführt */
+            /** @description Tidepegel und Pegel mit ungeklärter Tide */
             tidal: components["schemas"]["RankingEntry"][];
         };
         Reference: {

@@ -189,7 +189,7 @@ class FocusEntrySerializer(serializers.Serializer):
 class RankingsSerializer(serializers.Serializer):
     rising = RankingEntrySerializer(many=True)
     falling = RankingEntrySerializer(many=True)
-    tidal = RankingEntrySerializer(many=True, help_text="Tidepegel, getrennt geführt")
+    tidal = RankingEntrySerializer(many=True, help_text="Tidepegel und Pegel mit ungeklärter Tide")
 
 
 class DashboardSerializer(serializers.Serializer):
@@ -206,7 +206,7 @@ class DashboardSerializer(serializers.Serializer):
     focus_seconds = serializers.IntegerField()
     counts = CountsSerializer()
     reference_counts = ReferenceCountsSerializer(help_text="nur frische Messwerte")
-    trend_counts = TrendCountsSerializer(help_text="24-h-Änderung ohne Tidepegel")
+    trend_counts = TrendCountsSerializer(help_text="24-h-Änderung der Pegel ohne Tideeinfluss")
     rankings = RankingsSerializer()
     focus = FocusEntrySerializer(many=True)
 

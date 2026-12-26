@@ -467,7 +467,7 @@ components:
         trend_counts:
           allOf:
           - $ref: '#/components/schemas/TrendCounts'
-          description: 24-h-Änderung ohne Tidepegel
+          description: 24-h-Änderung der Pegel ohne Tideeinfluss
         rankings:
           $ref: '#/components/schemas/Rankings'
         focus:
@@ -938,7 +938,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RankingEntry'
-          description: Tidepegel, getrennt geführt
+          description: Tidepegel und Pegel mit ungeklärter Tide
       required:
       - falling
       - rising

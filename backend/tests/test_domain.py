@@ -189,7 +189,7 @@ def names(entries):
 def test_rankings_separate_tidal_and_skip_unsuitable(make):
     make([(0, 120), (1440, 100)], name="PLUS20")
     make([(0, "1.5"), (1440, "1.0")], name="PLUS50", unit="m+NN")
-    make([(0, 120), (1440, 100)], name="AUCH20", tidal="unknown")
+    make([(0, 120), (1440, 100)], name="UNGEKLÄRT", tidal="unknown")
     make([(0, 70), (1440, 100)], name="MINUS30")
     make([(0, 100), (1440, 100)], name="GLEICH")
     make([(0, 400), (1440, 100)], name="TIDE", tidal="tidal")
@@ -197,10 +197,10 @@ def test_rankings_separate_tidal_and_skip_unsuitable(make):
     make([(0, 900), (1440, 100)], name="FREMD", unit="Faden")
     make([(0, 100)], name="NEU")
     data, _ = snapshot.build()
-    assert names(data["rankings"]["rising"]) == ["PLUS50", "AUCH20", "PLUS20"]
+    assert names(data["rankings"]["rising"]) == ["PLUS50", "PLUS20"]
     assert names(data["rankings"]["falling"]) == ["MINUS30"]
-    assert names(data["rankings"]["tidal"]) == ["TIDE"]
-    assert data["trend_counts"] == {"rising": 4, "steady": 1, "falling": 1}
+    assert names(data["rankings"]["tidal"]) == ["TIDE", "UNGEKLÄRT"]
+    assert data["trend_counts"] == {"rising": 3, "steady": 1, "falling": 1}
     assert data["counts"]["with_change"] == 8
 
 

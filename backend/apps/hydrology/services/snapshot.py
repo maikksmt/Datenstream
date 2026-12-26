@@ -106,9 +106,10 @@ def build() -> tuple[dict, dict]:
     changes = changes_24h(rows)
     size = config.ranking_size
 
-    # Tidepegel schwanken stark mit der Phase und stehen deshalb in einer eigenen Liste.
+    # Tidepegel schwanken stark mit der Phase und stehen in einer eigenen Liste. Dort landen
+    # auch ungeklärte Pegel: Viele liegen an der Unterelbe und verdrängten sonst echte Trends.
     def is_tidal(series):
-        return series.station.tidal_classification == "tidal"
+        return series.station.tidal_classification != "inland"
 
     rising = _rank(
         rows, changes, size, key=lambda c: -c, accept=lambda s, c: c > 0 and not is_tidal(s)

@@ -18,6 +18,10 @@ Breite, damit die Karte die volle Höhe behält. Sind Backend oder Verbindung au
 nennen Kennzahlen, Legende und Ranglisten den Zeitpunkt ihres Stands. Nach einem
 Darstellungsfehler lädt sich die Seite nach 15 Sekunden selbst neu.
 
+Anstiegs- und Rückgangsliste samt Anzahlen enthalten nur Pegel, die laut Kennwerten der
+Quelle nicht tidebeeinflusst sind. Tidepegel und Pegel mit ungeklärter Zuordnung stehen
+getrennt in der Bedienansicht. Die Zuordnung lässt sich je Station in der Verwaltung setzen.
+
 ## Pflichtinhalt
 
 Deutschlandumriss und Koordinaten vorhandener W-Stationen, Legende, Anzahl
