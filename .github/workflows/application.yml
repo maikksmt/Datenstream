@@ -280,6 +280,7 @@ jobs:
           sudo -iu datenstream sh -eu <<'EOF'
           cd Datenstream
           sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e '/^PUBLIC_URL=/d' -e 's/compose.tunnel.yaml/compose.shared.yaml/' .env
+          printf 'OPERATOR_NAME=Erika Mustermann\nOPERATOR_CONTACT=kontakt@example.org\n' >> .env
           docker compose up -d --wait --wait-timeout 300
           EOF
           # Zertifikat, Fehlschläge, Rücknahme und Erneuerung gegen einen lokalen Testserver.
@@ -296,6 +297,11 @@ jobs:
             test "$(get -u "datenstream:$password" "https://$SITE$path")" = 200
           done
           test "$(get "https://$SITE/health/ready/")" = 200
+          for path in /info/ /datenschutz/ /nutzungsbedingungen/; do test "$(get "https://$SITE$path")" = 200; done
+          for path in /info /info/x /datenschutz/../control/ /info/%2e%2e/control/ /health/live/; do
+            echo "$path"
+            test "$(get --path-as-is "https://$SITE$path")" = 401
+          done
           test "$(get -u "datenstream:$password" "https://$SITE/internal/runner/sync/")" = 404
           test "$(get "http://$SITE/")" = 308
           test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar

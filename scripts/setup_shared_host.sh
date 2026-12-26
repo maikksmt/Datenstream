@@ -187,8 +187,9 @@ server {
     # Vor der Anmeldung von Datenstream: Fremde sehen nicht einmal die Anmeldeseite.
     auth_basic "Datenstream";
     auth_basic_user_file $passwords;
-    # Nur „bereit“ oder „nicht bereit“, für die Überwachung von außen.
-    location = /health/ready/ {
+    # Ohne Passwort: „bereit“ oder „nicht bereit“ für die Überwachung von außen und die drei
+    # öffentlichen Seiten, die Google für die YouTube-Verbindung verlangt.
+    location ~ ^/(health/ready|info|datenschutz|nutzungsbedingungen)/\$ {
         auth_basic off;
         proxy_pass http://127.0.0.1:$port;
         proxy_set_header Host \$host;

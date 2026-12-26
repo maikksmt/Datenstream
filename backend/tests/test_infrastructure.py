@@ -108,3 +108,37 @@ def test_crashed_runs_are_marked(source):
     ImportRun.objects.create(source=source, job="current", started_at=timezone.now())
     assert runs.mark_interrupted(source, "current") == 1
     assert ImportRun.objects.get().status == "interrupted"
+
+
+PUBLIC_PAGES = ["/info/", "/datenschutz/", "/nutzungsbedingungen/"]
+
+
+@pytest.mark.parametrize("path", PUBLIC_PAGES)
+def test_public_pages_name_the_operator_and_link_each_other(client, settings, path):
+    settings.OPERATOR = {
+        "operator_name": "Erika <b>Mustermann</b>",
+        "operator_contact": "kontakt@example.org",
+    }
+    response = client.get(path)
+    text = response.content.decode()
+    assert response.status_code == 200
+    assert "Erika &lt;b&gt;Mustermann&lt;/b&gt;" in text
+    assert 'href="mailto:kontakt@example.org"' in text
+    assert all(f'href="{other}"' in text for other in PUBLIC_PAGES)
+    assert not response.cookies
+
+
+def test_privacy_and_terms_contain_what_youtube_requires(client, settings):
+    settings.OPERATOR = {"operator_name": "A", "operator_contact": "Postfach 1"}
+    privacy = client.get("/datenschutz/").content.decode()
+    assert "YouTube API Services" in privacy
+    assert "https://policies.google.com/privacy" in privacy
+    assert "https://security.google.com/settings/security/permissions" in privacy
+    assert "mailto:" not in privacy
+    assert "https://www.youtube.com/t/terms" in client.get("/nutzungsbedingungen/").content.decode()
+
+
+@pytest.mark.parametrize("path", PUBLIC_PAGES)
+def test_public_pages_are_off_without_operator(client, settings, path):
+    settings.OPERATOR = {"operator_name": "A", "operator_contact": ""}
+    assert client.get(path).status_code == 404

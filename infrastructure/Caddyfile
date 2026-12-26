@@ -37,7 +37,7 @@
 
 	# Pfade bleiben unverändert. Angaben des Aufrufers in X-Forwarded-* gelten nur, wenn sie
 	# vom vertrauten Webserver kommen; Django erhält genau eine Adresse.
-	@backend path /api/* /admin /admin/* /health/*
+	@backend path /api/* /admin /admin/* /health/* /info/ /datenschutz/ /nutzungsbedingungen/
 	handle @backend {
 		reverse_proxy web:8000 {
 			header_up X-Forwarded-For {client_ip}

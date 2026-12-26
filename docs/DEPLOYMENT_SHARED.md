@@ -92,8 +92,9 @@ sudo sh setup_shared_host.sh webseite datenstream.example.org name@example.org
 
 Das holt ein eigenes Zertifikat, prüft die gesamte Konfiguration und lädt nginx neu, ohne
 bestehende Verbindungen zu trennen. Vor der ganzen Seite steht eine zusätzliche Passwortabfrage.
-Benutzer und Passwort zeigt das Skript **einmal** an. Ohne Passwort antwortet nur
-`/health/ready/`, damit eine Überwachung von außen möglich bleibt.
+Benutzer und Passwort zeigt das Skript **einmal** an. Ohne Passwort antworten nur
+`/health/ready/` für die Überwachung von außen und, sofern eingerichtet, die drei
+[öffentlichen Seiten](STREAMING.md#youtube-einmalig-einrichten) für die YouTube-Verbindung.
 
 Sind die vorhandenen Seiten an eine bestimmte Adresse gebunden, gehören `HTTPS_LISTEN=IP:443` und
 `HTTP_LISTEN=IP:80` vor den Befehl (`sudo HTTPS_LISTEN=… sh …`). Ist Port 8090 belegt, dort und in

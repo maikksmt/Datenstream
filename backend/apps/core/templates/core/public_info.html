@@ -1,0 +1,26 @@
+{% extends "core/public_base.html" %}
+{% block title %}Über die Anwendung{% endblock %}
+{% block content %}
+<h1>{{ name }}</h1>
+<p>{{ name }} bereitet öffentliche Messdaten auf und zeigt sie als Karte, Rangliste und Verlauf.
+Das erste Thema sind Wasserstände an deutschen Flüssen und Küsten. Die Ansicht kann der Betreiber
+als Livestream auf seinem eigenen YouTube-Kanal senden.</p>
+
+<h2>Was die Anwendung macht</h2>
+<ul>
+  <li>Sie ruft regelmäßig Wasserstände von
+    <a href="https://www.pegelonline.wsv.de/">PEGELONLINE</a> ab, dem Dienst der
+    Wasserstraßen- und Schifffahrtsverwaltung des Bundes.</li>
+  <li>Sie erzeugt daraus auf dem eigenen Server ein Videobild.</li>
+  <li>Sie legt auf dem verbundenen YouTube-Kanal Livestreams an, startet und beendet sie und
+    liest deren Zustand.</li>
+</ul>
+
+<h2>Wer sie nutzen kann</h2>
+<p>Das Dashboard und die Steuerung sind nur für den Betreiber zugänglich. Fremde Konten lassen
+sich nicht anlegen. Mit Google verbunden wird nur der eigene YouTube-Kanal des Betreibers.</p>
+
+<p>Wie die Anwendung mit Daten umgeht, steht in der
+<a href="{% url 'public-privacy' %}">Datenschutzerklärung</a>. Es gelten die
+<a href="{% url 'public-terms' %}">Nutzungsbedingungen</a>.</p>
+{% endblock %}

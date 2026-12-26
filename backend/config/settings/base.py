@@ -158,6 +158,12 @@ STREAMING = {
     "LEASE_GRACE_SECONDS": 20,
 }
 
+# Öffentliche Angaben auf /info/, /datenschutz/ und /nutzungsbedingungen/; leer: 404.
+OPERATOR = {
+    "operator_name": env.text("OPERATOR_NAME", "").strip(),
+    "operator_contact": env.text("OPERATOR_CONTACT", "").strip(),
+}
+
 # --- YouTube --------------------------------------------------------------------
 # Fernet-Schlüssel, durch Komma getrennt; der erste verschlüsselt, alle entschlüsseln.
 CREDENTIALS_KEYS = env.words("CREDENTIALS_KEYS")

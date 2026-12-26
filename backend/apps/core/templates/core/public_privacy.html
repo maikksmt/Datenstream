@@ -1,0 +1,51 @@
+{% extends "core/public_base.html" %}
+{% block title %}Datenschutzerklärung{% endblock %}
+{% block content %}
+<h1>Datenschutzerklärung</h1>
+
+<h2>Verantwortlich</h2>
+<p>Verantwortlich ist {{ operator_name }}. Fragen und Beschwerden bitte an die Kontaktadresse am
+Ende dieser Seite.</p>
+
+<h2>Besuch dieser Seiten</h2>
+<p>Um eine Seite auszuliefern, verarbeitet der Server die IP-Adresse des Aufrufs. Sie kann in
+technischen Protokollen des Webservers stehen, die der Fehlersuche und der Sicherheit dienen und
+regelmäßig gelöscht werden. Rechtsgrundlage ist das berechtigte Interesse an einem sicheren
+Betrieb (Art. 6 Abs. 1 Buchst. f DSGVO). Die öffentlichen Seiten setzen keine Cookies und binden
+keine Inhalte, Werbung oder Statistikdienste anderer Anbieter ein.</p>
+
+<h2>Anmeldung im Control Center</h2>
+<p>Für angemeldete Konten speichert die Anwendung Benutzername, als Hash gespeichertes Passwort
+und ein Änderungsprotokoll. Sie setzt dafür zwei technisch notwendige Cookies, eines für die
+Sitzung und eines zum Schutz vor gefälschten Anfragen.</p>
+
+<h2>Verbindung mit YouTube und Google-Daten</h2>
+<p>{{ name }} verwendet die YouTube API Services. Ergänzend gilt die
+<a href="https://policies.google.com/privacy">Datenschutzerklärung von Google</a>.</p>
+<p>Verbindet der Kanalinhaber seinen YouTube-Kanal, greift die Anwendung auf diese Daten zu und
+speichert sie:</p>
+<ul>
+  <li>Kennung und Name des Kanals,</li>
+  <li>Zugangstoken von Google und der Streamschlüssel, beide verschlüsselt,</li>
+  <li>Kennung, Sichtbarkeit, Zustand, Empfangsqualität und Zuschauerzahl der eigenen
+    Livestreams.</li>
+</ul>
+<p>Sie werden nur verwendet, um Livestreams auf diesem Kanal anzulegen, zu starten, zu überwachen
+und zu beenden. Die Google-Berechtigung umfasst technisch auch andere Bereiche des Kanals; die
+Anwendung nutzt sie dafür nicht. Google-Daten werden nicht verkauft, nicht für Werbung verwendet
+und nicht an Dritte weitergegeben. Zugriff hat nur der Betreiber. Sie liegen auf dem gemieteten
+Server des Betreibers und in dessen Datensicherungen.</p>
+
+<h2>Verbindung trennen und Daten löschen</h2>
+<p>Im Control Center löscht „Verbindung trennen“ die gespeicherten YouTube-Daten sofort und
+widerruft den Zugang bei Google. In Datensicherungen verschwinden sie, sobald die jeweilige
+Sicherung nach ihrer Frist gelöscht wird. Der Zugang lässt sich außerdem jederzeit in den
+<a href="https://security.google.com/settings/security/permissions">Sicherheitseinstellungen des
+Google-Kontos</a> entziehen. Videos und Livestreams auf YouTube bleiben davon unberührt und werden
+dort gelöscht. Eine Löschung ist auch über die Kontaktadresse möglich.</p>
+
+<h2>Ihre Rechte</h2>
+<p>Sie haben nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der
+Verarbeitung, Datenübertragbarkeit und Widerspruch sowie auf Beschwerde bei einer
+Datenschutzaufsichtsbehörde.</p>
+{% endblock %}
