@@ -3142,6 +3142,10 @@ components:
     Host:
       type: object
       properties:
+        uptime_seconds:
+          type: number
+          format: double
+          nullable: true
         cpu_count:
           type: integer
           nullable: true
@@ -3168,6 +3172,7 @@ components:
       - load_1m
       - memory_available
       - memory_total
+      - uptime_seconds
     ImportCounts:
       type: object
       properties:

@@ -453,6 +453,7 @@ class HeartbeatsSerializer(S.Serializer):
 
 
 class HostSerializer(S.Serializer):
+    uptime_seconds = S.FloatField(allow_null=True)
     cpu_count = S.IntegerField(allow_null=True)
     load_1m = S.FloatField(allow_null=True)
     memory_total = S.IntegerField(allow_null=True)

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { call } from '../api'
 import type { Overview, System } from '../api'
 import { useSession } from '../context'
-import { ago, at, bytes, count, number } from '../format'
+import { ago, at, bytes, count, duration, number } from '../format'
 import { Badge, ConfirmButton, Facts, Loaded, Notice, Panel, Table, useAction } from '../ui'
 import { useResource } from '../useResource'
 
@@ -40,6 +40,7 @@ export function SystemPage() {
             <Panel title="Server">
               <Facts
                 items={[
+                  ['Laufzeit seit Rechnerstart', duration(data.host.uptime_seconds)],
                   ['Prozessorkerne', count(data.host.cpu_count)],
                   ['Last (1 min)', number(data.host.load_1m)],
                   [

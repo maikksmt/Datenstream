@@ -1812,6 +1812,8 @@ export interface components {
             complete: boolean;
         };
         Host: {
+            /** Format: double */
+            uptime_seconds: number | null;
             cpu_count: number | null;
             /** Format: double */
             load_1m: number | null;

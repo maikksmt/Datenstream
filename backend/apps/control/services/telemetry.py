@@ -60,7 +60,9 @@ def host() -> dict:
         disk_total, disk_free = disk.f_blocks * disk.f_frsize, disk.f_bavail * disk.f_frsize
     except OSError:
         disk_total = disk_free = None
+    uptime = (_read("/proc/uptime") or "").split()
     return {
+        "uptime_seconds": float(uptime[0]) if uptime else None,
         "cpu_count": os.cpu_count(),
         "load_1m": load,
         "memory_total": memory.get("MemTotal"),
