@@ -26,5 +26,10 @@ services:
       - ./frontend/index.html:/app/index.html:ro
     ports: ["127.0.0.1:${LOCAL_HTTP_PORT:-8080}:8080"]
     networks: [egress]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
     depends_on:
       web: {condition: service_healthy}

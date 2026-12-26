@@ -29,6 +29,7 @@ class LevelSerializer(serializers.Serializer):
     measured_at = UtcDateTimeField(allow_null=True)
     age_seconds = serializers.IntegerField(allow_null=True)
     freshness = serializers.ChoiceField(FRESHNESS)
+    fresh_until = UtcDateTimeField(allow_null=True, help_text="danach gilt der Wert als alt")
     quality = serializers.ChoiceField(QUALITIES)
     reference_state = serializers.ChoiceField(
         REFERENCE_STATES, help_text="Lage zu MNW/MHW laut Quelle, keine Warnstufe"
@@ -81,6 +82,7 @@ class StationDetailSerializer(StationListItemSerializer):
     remark = serializers.CharField(allow_blank=True)
     tidal_source = serializers.CharField(allow_blank=True)
     active = serializers.BooleanField()
+    change = ChangeSerializer(allow_null=True, help_text="24-h-Änderung des Wasserstands")
     series = SeriesSerializer(many=True)
 
 
@@ -101,6 +103,7 @@ class FeaturePropertiesSerializer(serializers.Serializer):
     measured_at = UtcDateTimeField(allow_null=True)
     age_seconds = serializers.IntegerField(allow_null=True)
     freshness = serializers.ChoiceField(FRESHNESS)
+    fresh_until = UtcDateTimeField(allow_null=True, help_text="danach gilt der Wert als alt")
     quality = serializers.ChoiceField(QUALITIES)
     reference_state = serializers.ChoiceField(REFERENCE_STATES)
 

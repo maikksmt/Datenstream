@@ -50,6 +50,15 @@ def with_freshness(queryset: QuerySet[TimeSeries], now: datetime) -> QuerySet[Ti
     )
 
 
+def fresh_until(series: TimeSeries) -> datetime | None:
+    """Dieselbe Grenze als Zeitpunkt, damit Clients auch ohne neue Antwort altern lassen."""
+    if series.latest_observed_at is None:
+        return None
+    interval = series.equidistance_minutes
+    minutes = settings.FRESHNESS_MINUTES_FALLBACK if interval is None else max(3 * interval, 30)
+    return series.latest_observed_at + timedelta(minutes=minutes)
+
+
 def with_reference_state(queryset: QuerySet[TimeSeries]) -> QuerySet[TimeSeries]:
     """Quellstatus MNW/MHW, sofern er zum neuesten Wert gehört; sonst unbekannt."""
     belongs = Q(source_state_at__gte=F("latest_observed_at") - Value(STATE_TOLERANCE))

@@ -31,15 +31,16 @@ USER app
 CMD ["gunicorn", "config.wsgi:application", "--config", "gunicorn.conf.py"]
 
 FROM node:24.24.0-trixie-slim AS frontend-dev
+# Vite schreibt beim Start temporäre Dateien neben seine Konfiguration.
+RUN install -d -o node -g node /app
 WORKDIR /app
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY frontend/ ./
 USER node
+COPY --chown=node:node frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --chown=node:node frontend/ ./
 CMD ["npm", "run", "dev"]
 
 FROM frontend-dev AS frontend-build
-USER root
 RUN npm run build
 
 FROM caddy:2.11.9-alpine AS proxy

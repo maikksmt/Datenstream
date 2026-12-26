@@ -111,6 +111,7 @@ def test_page_size_is_limited_and_links_stay_local(client, data):
 def test_station_detail(client, data):
     body = client.get(f"{API}/hydrology/stations/{data.station_id}/").json()
     assert {(s["code"], s["imported"]) for s in body["series"]} == {("W", True), ("Q", False)}
+    assert body["change"]["span_seconds"] == 86400
     refs = next(s for s in body["series"] if s["code"] == "W")["references"]
     assert refs[1] == {
         "code": "MNW",

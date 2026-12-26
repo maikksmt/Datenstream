@@ -16,7 +16,8 @@ from apps.datasources.models import Heartbeat
 
 from ..models import ReferenceValue, Station, TimeSeries
 from ..services import queries, snapshot, status
-from ..services.presentation import feature, level_data, station_data
+from ..services.changes import changes_24h
+from ..services.presentation import change_data, feature, level_data, station_data
 from ..services.sources import WATER_LEVEL, visible_source_slug
 from ..services.states import FRESHNESS, REFERENCE_STATES, water_level_series
 from . import serializers
@@ -157,6 +158,7 @@ class StationDetailView(APIView):
             "remark": station.remark,
             "tidal_source": station.tidal_source,
             "active": station.active,
+            "change": change_data(next(iter(changes_24h(station.levels).values()), None)),
             "series": [_series_data(item) for item in series],
         }
         return Response(serializers.StationDetailSerializer(data).data)

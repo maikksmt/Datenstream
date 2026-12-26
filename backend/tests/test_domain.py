@@ -16,7 +16,7 @@ from apps.hydrology.models import Measurement, MeasurementParameter, Station, Ti
 from apps.hydrology.services import demo, jobs, snapshot, status
 from apps.hydrology.services.changes import changes_24h
 from apps.hydrology.services.sources import ImportsDisabled
-from apps.hydrology.services.states import quality, water_level_series
+from apps.hydrology.services.states import fresh_until, quality, water_level_series
 
 from .helpers import NOW
 
@@ -93,7 +93,9 @@ def only():
 )
 def test_freshness_limits(make, interval, age, expected):
     make([(age, 1)], interval=interval)
-    assert only().freshness == expected
+    row = only()
+    assert row.freshness == expected
+    assert (fresh_until(row) >= NOW) is (expected == "fresh")
 
 
 def test_series_without_value_is_unknown_and_missing(make):

@@ -4,7 +4,7 @@ from datetime import datetime
 
 from ..models import Station, TimeSeries
 from .changes import Change
-from .states import quality
+from .states import fresh_until, quality
 
 
 def station_data(station: Station) -> dict:
@@ -30,6 +30,7 @@ def level_data(series: TimeSeries, now: datetime) -> dict:
         "measured_at": observed,
         "age_seconds": max(0, int((now - observed).total_seconds())) if observed else None,
         "freshness": series.freshness,
+        "fresh_until": fresh_until(series),
         "quality": quality(series),
         "reference_state": series.reference_state,
         "source_state_mnw_mhw": series.state_mnw_mhw or None,
@@ -57,7 +58,15 @@ def feature(series: TimeSeries, now: datetime) -> dict | None:
     if station.location is None:
         return None
     level = level_data(series, now)
-    keys = ("value", "unit", "measured_at", "age_seconds", "freshness", "quality")
+    keys = (
+        "value",
+        "unit",
+        "measured_at",
+        "age_seconds",
+        "freshness",
+        "fresh_until",
+        "quality",
+    )
     return {
         "type": "Feature",
         "id": station.id,
