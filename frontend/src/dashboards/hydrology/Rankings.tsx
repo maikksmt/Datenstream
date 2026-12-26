@@ -71,7 +71,7 @@ export function Rankings({ dashboard, showTidal, asOf, onSelect }: Props) {
       <Ranking
         title="Stärkster Anstieg in 24 h"
         symbol="▲"
-        note={asOf ?? `${formatCount(trend.rising)} Binnenpegel gestiegen`}
+        note={asOf ?? `${formatCount(trend.rising)} Pegel ohne Tide gestiegen`}
         entries={rankings.rising}
         empty={empty}
         onSelect={select}
@@ -79,7 +79,7 @@ export function Rankings({ dashboard, showTidal, asOf, onSelect }: Props) {
       <Ranking
         title="Stärkster Rückgang in 24 h"
         symbol="▼"
-        note={asOf ?? `${formatCount(trend.falling)} Binnenpegel gefallen`}
+        note={asOf ?? `${formatCount(trend.falling)} Pegel ohne Tide gefallen`}
         entries={rankings.falling}
         empty={empty}
         onSelect={select}
