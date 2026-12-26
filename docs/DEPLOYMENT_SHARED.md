@@ -4,7 +4,8 @@ Für einen Ubuntu-Server, auf dem bereits andere Anwendungen hinter einem nginx 
 eigenen Server gilt [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md).
 
 Status 2026-12-26: Der CI-Job `shared-host` spielt beide Zugangsarten auf Ubuntu 24.04 ARM64 mit einer
-fremden nginx-Seite durch. **Auf der Oracle-Instanz wurde noch nichts davon ausgeführt.**
+fremden nginx-Seite durch. Auf der Oracle-Instanz ist der Weg mit Domain eingerichtet, siehe
+[ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Was die anderen Anwendungen schützt
 

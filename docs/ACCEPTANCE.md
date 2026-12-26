@@ -8,18 +8,18 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 - **Oracle**: auf der vorhandenen Instanz geprüft
 - **offen**: was noch fehlt
 
-**Die Oracle-Instanz wurde nur lesend aufgenommen, dort wurde nichts ausgerollt. Es wurde keine
-Übertragung zu YouTube gestartet.**
+**Datenstream läuft seit 2026-12-26 auf der Oracle-Instanz. Es wurde keine Übertragung zu YouTube
+gestartet.**
 
 | Punkt | implementiert | lokal | Oracle | offen |
 | --- | --- | --- | --- | --- |
 | Bestandsaufnahme des Servers | – | – | ja, nur lesend | – |
-| Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | nein | Ausführung auf dem Server |
-| HTTPS | ja | ja, mit internem Zertifikat auf `localhost` | nein | Domain, öffentliches Zertifikat |
-| Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | nein | Ausführung auf dem Server |
-| Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | nein | Import auf dem Server |
-| Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | nein | Kapazität der Instanz |
-| Start, Stop, Neustart, Anhalten | ja | ja, Browsertest | nein | – |
+| Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | ja: Erstinstallation in 5 Minuten, 11 Dienste gesund | Aktualisierung und Rückfall auf dem Server |
+| HTTPS | ja | ja, mit internem Zertifikat auf `localhost` | ja: öffentliches Zertifikat, von außen geprüft; ohne Passwort 401 | erste Erneuerung des Zertifikats |
+| Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | ja | – |
+| Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | ja: 693 Stationen, neuester Wert 5 Minuten alt | Historie wurde bei der Prüfung noch geladen |
+| Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | ja: lokaler Test, Standbild geprüft | längere Messung in 1080p30 |
+| Start, Stop, Neustart, Anhalten | ja | ja, Browsertest | Start und Stop | Neustart und Anhalten auf dem Server |
 | YouTube: verbinden, senden, live schalten, beenden | ja | ja, nur gegen den eigenen Simulator | nein | Google-Zugang, Freischaltung, Freigabe des Inhabers |
 | Wiederanlauf nach Encoder- und Browserabsturz | ja | ja: 5 bis 10 s | nein | – |
 | Wiederverbindung nach Verbindungsabbruch | ja | ja: 15 s, nachdem das Testziel wieder da war | nein | echter RTMPS-Eingang |
@@ -27,10 +27,10 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 | Bewusst gestoppter Stream bleibt gestoppt | ja | ja, nach hartem Ende des Runners | nein | – |
 | Vollständiger Neustart | ja | Docker Engine neu gestartet: 11 Dienste nach 17 s bereit | nein | Neustart des Rechners |
 | Datenbank und Webdienst neu gestartet | ja | ja, das Video lief weiter | nein | – |
-| Sicherung und Restore | ja | ja: verschlüsselte Kopie, Rückholung, Einspielen in eigene Datenbank, Vergleich; Abweichung und falsches Passwort werden erkannt | nein | Object Storage oder anderes externes Ziel |
+| Sicherung und Restore | ja | ja: verschlüsselte Kopie, Rückholung, Einspielen in eigene Datenbank, Vergleich; Abweichung und falsches Passwort werden erkannt | ja: Sicherung mit Restore-Probe, nur auf dem Server | Object Storage oder anderes externes Ziel |
 | Aufbewahrung mit Probelauf und Freigabe | ja | ja | nein | Freigabe durch den Inhaber |
 | Störungsmeldungen | ja | Tests; keine echte Zustellung | nein | ntfy-Thema oder SMTP, externer Heartbeat |
-| Betrieb ohne MacBook | ja | alle Teile laufen in Containern | nein | Nachweis auf dem Server |
+| Betrieb ohne MacBook | ja | alle Teile laufen in Containern | läuft ohne offene SSH-Sitzung weiter | Neustart des Rechners |
 | 24-Stunden-Dauerlauf | Mess- und Auswertungsskript | nur wenige Minuten erprobt | nein | **nicht durchgeführt** |
 
 ## Bestandsaufnahme der vorhandenen Instanz, 2026-12-26
@@ -41,10 +41,27 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 - Auf dem Server laufen bereits Anwendungen anderer Projekte. Sie dürfen weder verändert noch
   beeinträchtigt werden. Die Ports 80 und 443 belegt deren Webserver, der mitgelieferte
   Caddy-Proxy kann dort also nicht starten.
-- 1080p30 braucht nach den bisherigen Messungen etwa einen ganzen Kern. Ob das neben den anderen
-  Anwendungen auf diesem Prozessor stabil läuft, ist dort **nicht gemessen**.
 - Die Größe entspricht dem gesamten kostenlosen ARM-Kontingent. Ob weitere Instanzen darauf
   laufen, zeigt nur die Oracle-Konsole.
+
+## Inbetriebnahme auf der Instanz, 2026-12-26
+
+Einrichtung nach [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md), Stand `c8ab7a5`. Die anderen
+Anwendungen, deren Webserver und Datenbank liefen mit unveränderten Prozessen durch; während des
+Builds und der Teststreams antworteten sie ohne Ausfall.
+
+Je 60 Sekunden lokaler Test, erlaubt sind 1,5 Kerne:
+
+| Messung | 1080p30 | 720p30 |
+| --- | --- | --- |
+| Bilder je Sekunde, Median / Minimum | 30 / 25,1 | 30 / 30 |
+| Verworfene Bilder | 7 | 3 |
+| CPU, Median (100 % ist ein Kern) | 109 % | 51 % |
+| Arbeitsspeicher | 1,1 GB | 0,8 GB |
+
+Währenddessen lud der Server noch die Historie. **720p30 ist nach dieser Messung das sichere
+Profil für den Anfang.** 1080p30 bleibt das Ziel und wird nach dem Laden der Historie länger
+gemessen.
 
 ## Ausgeführte Störungstests, 2026-12-26
 
@@ -68,8 +85,8 @@ des Runners ist nicht der des Zielservers; dort wird neu gemessen.
 
 ## Abweichungen vom Auftrag
 
-- Zielprofil 1080p30 ist nur außerhalb der Instanz gemessen. Auf dem Server wird erneut
-  gemessen und bei Bedarf 720p30 gewählt.
+- Zielprofil 1080p30 fiel auf dem Server in einer Minute einmal auf 25 Bilder je Sekunde. Bis zu
+  einer längeren Messung wird 720p30 empfohlen.
 - Der Aufnahmetest nutzt RTMP zu einem lokalen Ziel, nicht RTMPS zu YouTube.
 - Always-Free-Kontingente der eigenen Tenancy sind ohne Zugang nicht überprüft.
 
