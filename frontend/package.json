@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "playwright test",
     "generate:api": "openapi-typescript openapi.yaml -o src/api/schema.d.ts"

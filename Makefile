@@ -58,7 +58,7 @@ lint: init ## Ruff und Migrationsprüfung
 		"ruff check --no-cache . && ruff format --no-cache --check . && python manage.py makemigrations --check --dry-run"
 
 frontend-test: init ## Typen, Lint und Unit-Tests im Frontend (benötigt Node auf dem Host)
-	cd frontend && npm ci && npm run typecheck && npm run lint && npm test
+	cd frontend && npm ci && npm run typecheck && npm run lint && npm run format:check && npm test
 
 e2e: demo-up ## Browsertests gegen die Demo (benötigt Node und Playwright-Chromium auf dem Host)
 	cd frontend && npm ci && E2E_BASE_URL=http://localhost:8081 npm run e2e
