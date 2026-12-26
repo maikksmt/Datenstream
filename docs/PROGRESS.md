@@ -11,9 +11,10 @@
 
 ## Nächster konkreter Schritt (M13)
 
-1. Sobald der Inhaber den Zugang bestätigt: Server **nur lesend** aufnehmen (Betriebssystem,
-   Architektur, CPU, RAM, Platz, Dienste, Ports, vorhandene Projektdaten, Docker) und das
-   Ergebnis in ACCEPTANCE.md eintragen. Bei `VM.Standard.E2.1.Micro` ist kein Stream möglich.
+1. Die vorhandene Instanz ist lesend aufgenommen, siehe ACCEPTANCE.md. Dort laufen fremde
+   Anwendungen, die **nicht** beeinflusst werden dürfen. Der Inhaber entscheidet: eigene zweite
+   Instanz (empfohlen), vorhandene Instanz mit Obergrenzen oder Vergrößerung. Für die beiden
+   letzten fehlen noch Betrieb hinter einem fremden Proxy und feste CPU-/RAM-Grenzen.
 2. Pull Request mergen lassen (nur durch den Inhaber), dann nach
    [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md) installieren; vorhandene Daten vorher sichern.
 3. Auf dem Server `run_backups --once --verify`, einen lokalen Teststream mit 1080p30 und 720p30

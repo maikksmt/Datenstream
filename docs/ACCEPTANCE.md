@@ -8,15 +8,15 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 - **Oracle**: auf der vorhandenen Instanz geprüft
 - **offen**: was noch fehlt
 
-**Auf der Oracle-Instanz wurde bisher nichts geprüft und nichts ausgerollt. Es wurde keine
+**Die Oracle-Instanz wurde nur lesend aufgenommen, dort wurde nichts ausgerollt. Es wurde keine
 Übertragung zu YouTube gestartet.**
 
 | Punkt | implementiert | lokal | Oracle | offen |
 | --- | --- | --- | --- | --- |
-| Bestandsaufnahme des Servers | – | – | nein | lesender Zugang |
+| Bestandsaufnahme des Servers | – | – | ja, nur lesend | Wahl des Servers durch den Inhaber |
 | Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | nein | Ausführung auf dem Server |
 | HTTPS | ja | ja, mit internem Zertifikat auf `localhost` | nein | Domain, öffentliches Zertifikat |
-| Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | nein | Architektur der Instanz unbekannt |
+| Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | nein | Ausführung auf dem Server |
 | Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | nein | Import auf dem Server |
 | Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | nein | Kapazität der Instanz |
 | Start, Stop, Neustart, Anhalten | ja | ja, Browsertest | nein | – |
@@ -32,6 +32,17 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 | Störungsmeldungen | ja | Tests; keine echte Zustellung | nein | ntfy-Thema oder SMTP, externer Heartbeat |
 | Betrieb ohne MacBook | ja | alle Teile laufen in Containern | nein | Nachweis auf dem Server |
 | 24-Stunden-Dauerlauf | Mess- und Auswertungsskript | nur wenige Minuten erprobt | nein | **nicht durchgeführt** |
+
+## Bestandsaufnahme der vorhandenen Instanz, 2026-12-26
+
+- ARM64, `VM.Standard.A1.Flex` mit 1 OCPU und 6 GB, davon rund 4,4 GB verfügbar; Ubuntu 24.04;
+  33 GB Platz. Docker ist nicht installiert.
+- Auf dem Server laufen bereits Anwendungen anderer Projekte. Sie dürfen weder verändert noch
+  beeinträchtigt werden. Die Ports 80 und 443 belegt deren Webserver, der mitgelieferte
+  Caddy-Proxy kann dort also nicht starten.
+- 1080p30 braucht nach den bisherigen Messungen etwa einen ganzen Kern und ist auf dieser Größe
+  nicht zu erwarten. 720p30 (rund ein halber Kern auf x86-64) ist dort **nicht gemessen**.
+- Der freie Rest des Always-Free-Kontingents ist nur in der Oracle-Konsole sichtbar.
 
 ## Ausgeführte Störungstests, 2026-12-26
 
@@ -57,7 +68,7 @@ volle Bildrate nicht zuverlässig.
 
 ## Einmalige Schritte des Inhabers
 
-1. Lesenden Zugang für die Bestandsaufnahme bestätigen.
+1. Entscheiden, ob Datenstream auf einer eigenen oder auf der vorhandenen Instanz läuft.
 2. Domain oder Subdomain auf die Instanz zeigen lassen; Ports 80 und 443 in Oracle öffnen.
 3. Google-Projekt und OAuth-Client anlegen, siehe [STREAMING.md](STREAMING.md).
 4. Freischaltung für Livestreams abwarten.
