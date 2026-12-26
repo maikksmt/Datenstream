@@ -58,6 +58,7 @@ def _notifications() -> dict:
     return {
         "channels": notify.channels(),
         "heartbeat": bool(settings.NOTIFY["HEARTBEAT_URL"]),
+        "heartbeat_at": cache.get(notify.LAST_PING),
         "last_test": cache.get(notify.LAST_TEST),
         "alerts": Alert.objects.filter(resolved_at=None),
     }

@@ -165,7 +165,9 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
       - name: Backup service with external copy and restore check
-        run: docker compose exec -T backup python manage.py run_backups --once | grep "Restore geprüft: True"
+        run: |
+          docker compose exec -T backup python manage.py run_backups --once --verify | tee /tmp/backup.log
+          grep -q "extern: True, Restore geprüft: True" /tmp/backup.log
       - name: Backup and restore into a new database
         run: |
           scripts/backup.sh /tmp/backup

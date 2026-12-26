@@ -4,6 +4,7 @@ Läuft in einem eigenen Container. Eine Sicherung gilt erst dann als geprüft, w
 eine leere, eigene Datenbank eingespielt und mit dem gesicherten Stand verglichen wurde.
 """
 
+import contextlib
 import logging
 import os
 import re
@@ -36,6 +37,7 @@ CHECK_PREFIX = "backup_check_"
 SPARE_BYTES = 1 << 30
 COMMAND_LIMIT = 4 * 3600
 NO_REPOSITORY = 10  # Rückgabewert von restic
+LOCK = 7215001  # Advisory Lock: höchstens eine Sicherung zugleich
 SECRETS = ("POSTGRES_PASSWORD", "RESTIC_PASSWORD", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID")
 
 
@@ -98,42 +100,75 @@ def request(user) -> bool:
 
 
 def abandon() -> None:
-    """Nach einem Neustart des Containers kann keine Sicherung mehr laufen."""
+    """Schließt Läufe, die ein Neustart von Container oder Datenbank abgebrochen hat."""
     BackupRun.objects.filter(state=State.RUNNING).update(
         state=State.FAILED, finished_at=timezone.now(), error="Durch Neustart abgebrochen."
     )
 
 
+@contextlib.contextmanager
+def exclusive(*, wait: bool):
+    """Die Sperre endet spätestens mit der Verbindung, auch nach einem Absturz."""
+    with connection.cursor() as cursor:
+        if wait:
+            cursor.execute("SELECT pg_advisory_lock(%s)", [LOCK])
+            got = True
+        else:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", [LOCK])
+            got = cursor.fetchone()[0]
+    try:
+        yield got
+    finally:
+        if got and connection.is_usable():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_unlock(%s)", [LOCK])
+
+
 def step(now: datetime | None = None) -> BackupRun | None:
-    now = now or timezone.now()
-    row = BackupRun.objects.filter(state=State.REQUESTED).first()
-    if row is None:
-        if not due(now):
+    with exclusive(wait=False) as free:
+        if not free:
             return None
-        row = BackupRun()
-    return execute(row, now)
+        # Mit der Sperre in der Hand kann kein anderer Lauf aktiv sein.
+        abandon()
+        now = now or timezone.now()
+        row = BackupRun.objects.filter(state=State.REQUESTED).first()
+        if row is None:
+            if not due(now):
+                return None
+            row = BackupRun()
+        return execute(row, now)
+
+
+def run_now(*, verify: bool = False) -> BackupRun:
+    """Sofortige Sicherung von der Kommandozeile; wartet auf einen laufenden Vorgang."""
+    with exclusive(wait=True):
+        abandon()
+        return execute(BackupRun(), timezone.now(), verify=verify)
 
 
 # --- Ablauf -----------------------------------------------------------------------
 
 
-def execute(row: BackupRun, now: datetime) -> BackupRun:
+def execute(row: BackupRun, now: datetime, *, verify: bool = False) -> BackupRun:
     row.state, row.started_at = State.RUNNING, now
     row.save()
     try:
+        # Vor und nach dem Archiv aufräumen, unabhängig davon, ob die weiteren Schritte
+        # gelingen: Sonst füllte ein nicht erreichbares externes Ziel den Datenträger.
+        _rotate(settings.BACKUP["KEEP_LOCAL"])
         path = _dump(row, now)
+        _rotate(settings.BACKUP["KEEP_LOCAL"])
         row.save()
         external = bool(settings.BACKUP["REPOSITORY"])
         if external:
             _upload(path)
             row.external_at = timezone.now()
             row.save()
-        if _verification_due(now, external):
+        if verify or _verification_due(now, external):
             _verify(row, path, external)
             row.verified_at = timezone.now()
             row.verified_from = "external" if external else "local"
         row.state = State.SUCCEEDED
-        _rotate(keep=path)
     except BackupFailed as exc:
         row.state, row.error = State.FAILED, str(exc)[:300]
     except Exception as exc:
@@ -144,6 +179,12 @@ def execute(row: BackupRun, now: datetime) -> BackupRun:
     level = logging.INFO if row.state == State.SUCCEEDED else logging.ERROR
     logger.log(level, "%s: %s %s", row, row.get_state_display(), row.error)
     return row
+
+
+def _database_size() -> int:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_database_size(current_database())")
+        return cursor.fetchone()[0]
 
 
 def _count(cursor, table: str) -> int:
@@ -166,10 +207,7 @@ def _connect(name: str, **options):
 
 def _dump(row: BackupRun, now: datetime) -> Path:
     folder = Path(settings.BACKUP["DIR"])
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_database_size(current_database())")
-        size = cursor.fetchone()[0]
-    if shutil.disk_usage(folder).free < size // 2 + SPARE_BYTES:
+    if shutil.disk_usage(folder).free < _database_size() // 2 + SPARE_BYTES:
         raise BackupFailed("Zu wenig freier Speicherplatz für eine Sicherung.")
     row.file = f"datenstream-{now.astimezone(ZoneInfo('UTC')):%Y%m%dT%H%M%SZ}.dump"
     path, partial = folder / row.file, folder / f"{row.file}.partial"
@@ -227,6 +265,10 @@ def _verify(row: BackupRun, path: Path, external: bool) -> None:
     source = path
     fetched = folder / "probe.dump"
     name = f"{CHECK_PREFIX}{row.pk}"
+    # Die Probe braucht eine zweite Datenbank samt WAL; die echte darf nie in Platznot geraten.
+    needed = 2 * _database_size() + path.stat().st_size + SPARE_BYTES
+    if shutil.disk_usage(folder).free < needed:
+        raise BackupFailed("Zu wenig freier Speicherplatz für die Restore-Probe.")
     with _connect("postgres", autocommit=True) as admin, admin.cursor() as cursor:
         cursor.execute(
             "SELECT datname FROM pg_database WHERE datname LIKE %s", [CHECK_PREFIX + "%"]
@@ -255,9 +297,8 @@ def _verify(row: BackupRun, path: Path, external: bool) -> None:
             fetched.unlink(missing_ok=True)
 
 
-def _rotate(keep: Path) -> None:
+def _rotate(keep: int) -> None:
     """Löscht nur eigene ältere Archive in diesem Ordner."""
     files = sorted(Path(settings.BACKUP["DIR"]).glob("datenstream-*Z.dump"), reverse=True)
-    for file in files[settings.BACKUP["KEEP_LOCAL"] :]:
-        if file != keep:
-            file.unlink()
+    for file in files[keep:]:
+        file.unlink()

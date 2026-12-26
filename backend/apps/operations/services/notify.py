@@ -12,6 +12,7 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 TIMEOUT = 10
 LAST_TEST = "operations:notify-test"
+LAST_PING = "operations:heartbeat"
 
 
 class DeliveryFailed(Exception):
@@ -55,8 +56,8 @@ def _email(title: str, text: str) -> None:
     send_mail(title, text + link, None, settings.NOTIFY["EMAIL_TO"], fail_silently=False)
 
 
-def send(title: str, text: str, *, urgent: bool = True) -> None:
-    """Sendet über alle eingerichteten Wege; gelingt einer, gilt die Meldung als zugestellt."""
+def send(title: str, text: str, *, urgent: bool = True) -> list[str]:
+    """Sendet über alle Wege und nennt gescheiterte. Fehler nur, wenn keiner zustellt."""
     errors, delivered = [], False
     for name in channels():
         try:
@@ -70,13 +71,14 @@ def send(title: str, text: str, *, urgent: bool = True) -> None:
         logger.warning("Benachrichtigung nicht zugestellt: %s", error)
     if not delivered:
         raise DeliveryFailed(" ".join(errors) or "Es ist kein Benachrichtigungsweg eingerichtet.")
+    return errors
 
 
 def test() -> None:
     """Testmeldung; das Ergebnis zeigt die Systemseite."""
     try:
-        send("Datenstream: Test", "Die Benachrichtigung funktioniert.", urgent=False)
-        error = ""
+        failed = send("Datenstream: Test", "Die Benachrichtigung funktioniert.", urgent=False)
+        error = f"Nur teilweise zugestellt. {' '.join(failed)}" if failed else ""
     except DeliveryFailed as exc:
         error = str(exc)
     cache.set(LAST_TEST, {"at": timezone.now(), "error": error}, 86400)
@@ -89,5 +91,6 @@ def ping() -> None:
         return
     try:
         httpx.get(url, timeout=TIMEOUT).raise_for_status()
+        cache.set(LAST_PING, timezone.now(), 86400)
     except httpx.HTTPError as exc:
         logger.warning("Lebenszeichen nicht zugestellt: %s", type(exc).__name__)

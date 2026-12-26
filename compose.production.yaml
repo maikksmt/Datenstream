@@ -62,6 +62,10 @@ services:
       AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
       AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-}
       RESTIC_CACHE_DIR: /backups/.cache
+      BACKUP_KEEP_LOCAL: ${BACKUP_KEEP_LOCAL:-3}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
     volumes: [backups:/backups]
     stop_grace_period: 60s
     healthcheck:

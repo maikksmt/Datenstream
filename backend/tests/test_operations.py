@@ -1,5 +1,6 @@
 """Störungen, Benachrichtigungen und Sicherungen."""
 
+import shutil
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 from django.core import mail
+from django.core.cache import cache
 from django.utils import timezone
 
 from apps.operations import tasks
@@ -62,6 +64,40 @@ def test_alert_waits_then_notifies_once_repeats_daily_and_closes(outbox, problem
     alerts.evaluate(NOW + timedelta(hours=26, minutes=1))
     assert outbox[2:] == [("Datenstream: behoben", "Nur noch 5 % frei.")]
     assert Alert.objects.get().resolved_at == NOW + timedelta(hours=26)
+
+
+def test_escalation_is_reported_at_once_without_false_all_clear(outbox, problems):
+    problems.append(disk("wenig", minutes=0))
+    alerts.evaluate(NOW)
+    problems[:] = [conditions.Condition("disk", "fast voll", timedelta(0), level=2)]
+    alerts.evaluate(NOW + timedelta(minutes=1))
+    problems[:] = [disk("wenig", minutes=0)]
+    alerts.evaluate(NOW + timedelta(minutes=2))
+    assert [text for _, text in outbox] == ["wenig", "fast voll"]
+    assert all(title == "Datenstream: Störung" for title, _ in outbox)
+
+
+def test_partial_delivery_is_visible(settings, monkeypatch):
+    monkeypatch.setattr(notify, "channels", lambda: ["ntfy", "email"])
+    monkeypatch.setattr(notify, "_email", lambda *args: None)
+
+    def refuse(*args, **kwargs):
+        raise notify.DeliveryFailed("ntfy antwortete mit HTTP 403.")
+
+    monkeypatch.setattr(notify, "_ntfy", refuse)
+    notify.test()
+    assert "HTTP 403" in cache.get(notify.LAST_TEST)["error"]
+
+
+def test_heartbeat_counts_only_when_accepted(settings, monkeypatch):
+    settings.NOTIFY = settings.NOTIFY | {"HEARTBEAT_URL": "https://ping.example/geheim"}
+    answer = httpx.Response(404, request=httpx.Request("GET", "https://ping.example"))
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: answer)
+    notify.ping()
+    assert cache.get(notify.LAST_PING) is None
+    answer.status_code = 200
+    notify.ping()
+    assert cache.get(notify.LAST_PING)
 
 
 def test_short_problem_is_never_reported(outbox, problems):
@@ -144,10 +180,11 @@ def test_low_disk_space_is_a_condition(monkeypatch):
 
     values = telemetry.host() | {"disk_total": 100, "disk_free": 15}
     monkeypatch.setattr(telemetry, "host", lambda: values)
-    assert "disk" in keys()
+    levels = {item.key: item.level for item in conditions.current()}
+    assert levels["disk"] == 1
     values["disk_free"] = 5
-    found = keys()
-    assert "disk_critical" in found and "disk" not in found
+    levels = {item.key: item.level for item in conditions.current()}
+    assert levels["disk"] == 2
 
 
 def test_failed_broadcast_is_reported_but_failed_local_test_is_not(profile, second_profile):
@@ -192,12 +229,17 @@ def done(at, **values):
 
 def test_missing_and_overdue_backups_are_conditions(settings, configured):
     now = timezone.now()
-    assert "backup_none" in keys(now)
+    assert "backup" in keys(now)
+    # Ein neuer Versuch nach einem Fehlschlag ist noch keine Entwarnung.
+    BackupRun.objects.create(state=State.FAILED, started_at=now, finished_at=now, error="x")
+    BackupRun.objects.create(state=State.RUNNING, started_at=now)
+    assert "backup" in keys(now)
+    BackupRun.objects.all().delete()
     done(now - timedelta(days=30), verified_at=now - timedelta(days=30))
     found = keys(now)
     assert {"backup", "backup_verify"} <= found
     done(now, verified_at=now)
-    assert not {"backup", "backup_verify", "backup_none", "backup_local"} & keys(now)
+    assert not {"backup", "backup_verify", "backup_local"} & keys(now)
     settings.BACKUP = settings.BACKUP | {"REPOSITORY": False}
     assert "backup_local" in keys(now)
     settings.BACKUP = settings.BACKUP | {"ENABLED": False}
@@ -221,9 +263,9 @@ def test_failed_backup_is_retried_hourly(configured):
     assert backup.due(NOW + timedelta(minutes=61))
 
 
-def test_restart_closes_running_backup(configured):
+def test_interrupted_backup_is_closed_before_the_next(tools):
     row = BackupRun.objects.create(state=State.RUNNING, started_at=NOW)
-    backup.abandon()
+    backup.step(NOW)
     row.refresh_from_db()
     assert row.state == State.FAILED and row.finished_at
 
@@ -289,6 +331,26 @@ def test_rotation_only_touches_own_older_archives(tools, configured):
         "datenstream-20261223T120000Z.dump",
         "fremd.dump",
     ]
+
+
+def test_unreachable_target_never_fills_the_disk(tools, configured, monkeypatch):
+    def refuse(path):
+        raise backup.BackupFailed("restic: nicht erreichbar")
+
+    monkeypatch.setattr(backup, "_upload", refuse)
+    for hour in range(6):
+        assert backup.step(NOW + timedelta(hours=2 * hour)).state == State.FAILED
+    assert len(list(configured.glob("*.dump"))) == 2
+
+
+def test_restore_check_needs_enough_space(configured, monkeypatch):
+    path = configured / "x.dump"
+    path.write_bytes(b"dump")
+    usage = shutil.disk_usage(configured)._replace(free=backup.SPARE_BYTES)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: usage)
+    monkeypatch.setattr(backup, "_connect", lambda *args, **kwargs: pytest.fail("zu früh"))
+    with pytest.raises(backup.BackupFailed, match="Restore-Probe"):
+        backup._verify(BackupRun(pk=1), path, external=False)
 
 
 def test_command_errors_are_sanitized(configured, monkeypatch):

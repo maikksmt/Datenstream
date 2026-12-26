@@ -531,6 +531,7 @@ class AlertSerializer(S.Serializer):
     text = S.CharField()
     opened_at = UtcDateTimeField()
     notified_at = UtcDateTimeField(allow_null=True)
+    reportable = S.BooleanField(help_text="false: nur Anzeige, keine Meldung")
     delivery_error = S.CharField(allow_blank=True)
 
 
@@ -542,6 +543,7 @@ class NotifyResultSerializer(S.Serializer):
 class NotificationsSerializer(S.Serializer):
     channels = S.ListField(child=S.ChoiceField(["ntfy", "email"]))
     heartbeat = S.BooleanField(help_text="Lebenszeichen an eine externe Überwachung")
+    heartbeat_at = UtcDateTimeField(allow_null=True, help_text="Zuletzt angenommen")
     last_test = NotifyResultSerializer(allow_null=True)
     alerts = AlertSerializer(many=True)
 

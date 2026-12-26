@@ -26,6 +26,8 @@ class Condition:
     text: str
     # So lange muss die Störung anhalten, bevor sie gemeldet wird; None: nur Anzeige.
     after: timedelta | None = timedelta(minutes=3)
+    # Verschärfung derselben Sache; der Schlüssel bleibt dabei gleich.
+    level: int = 1
 
 
 def _host(now) -> list[Condition]:
@@ -36,9 +38,12 @@ def _host(now) -> list[Condition]:
     if values["disk_total"]:
         share = values["disk_free"] / values["disk_total"]
         if share < 0.2:
-            level = "disk_critical" if share < 0.1 else "disk"
             result.append(
-                Condition(level, f"Auf dem Server sind nur noch {share:.0%} Speicherplatz frei.")
+                Condition(
+                    "disk",
+                    f"Auf dem Server sind nur noch {share:.0%} Speicherplatz frei.",
+                    level=2 if share < 0.1 else 1,
+                )
             )
     if values["memory_total"] and values["memory_available"] is not None:
         share = values["memory_available"] / values["memory_total"]
@@ -70,9 +75,10 @@ def _data() -> list[Condition]:
     if status.job_states(now)["current"]["state"] != "ok":
         return [
             Condition(
-                "data_import",
+                "data",
                 "Der Abruf der Wasserstände ist überfällig oder scheitert.",
                 timedelta(minutes=15),
+                level=2,
             )
         ]
     freshness = Counter(row.freshness for row in water_level_series(now))
@@ -80,7 +86,7 @@ def _data() -> list[Condition]:
     if total and freshness["fresh"] * 2 < total:
         return [
             Condition(
-                "data_stale",
+                "data",
                 f"Nur {freshness['fresh']} von {total} Messreihen sind aktuell.",
                 timedelta(minutes=30),
             )
@@ -108,7 +114,7 @@ def _streams(now) -> list[Condition]:
             if state == "failed":
                 reason = last.error or last.end_reason
                 text = f"{profile.name}: Sendung beendet. {reason}"
-                result.append(Condition(key, text[:300], timedelta(0)))
+                result.append(Condition(key, text[:300], timedelta(0), level=2))
             elif external and external.external == "unknown":
                 result.append(
                     Condition(key, f"{profile.name}: Das Ende der Sendung auf YouTube ist unklar.")
@@ -151,13 +157,15 @@ def _backups(now) -> list[Condition]:
                 Condition("backup", "Seit über 36 Stunden gelang keine Sicherung.", timedelta(0))
             )
         else:
-            latest = BackupRun.objects.first()
+            # Der letzte abgeschlossene Lauf zählt: Ein neuer Versuch ist noch keine Entwarnung.
+            latest = BackupRun.objects.exclude(finished_at=None).first()
             if latest and latest.state == BackupRun.State.FAILED:
                 result.append(
                     Condition("backup", f"Sicherung fehlgeschlagen: {latest.error}"[:300])
                 )
-            elif latest is None or latest.finished_at is None:
-                result.append(Condition("backup_none", "Es gibt noch keine Sicherung.", None))
+            elif latest is None:
+                # Läuft der Sicherungsdienst nie an, muss das irgendwann gemeldet werden.
+                result.append(Condition("backup", "Es gibt noch keine Sicherung.", BACKUP_OVERDUE))
     if not settings.BACKUP["REPOSITORY"]:
         result.append(
             Condition(

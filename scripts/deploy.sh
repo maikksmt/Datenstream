@@ -8,23 +8,30 @@
 # erscheint bei Deployments über GitHub Actions in einem öffentlichen Protokoll.
 set -eu
 
-say() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$1"; echo "== $1" >> "$log"; }
+# Erst ins Protokoll: Nach einem Verbindungsabbruch geht die Ausgabe ins Leere.
+say() { echo "== $1" >> "$log" || :; printf '%s %s\n' "$(date -u +%H:%M:%S)" "$1" 2> /dev/null || :; }
 fail() { say "Abbruch: $1" >&2; exit 1; }
 setting() { sed -n "s/^$1=//p" .env | tail -n 1; }
 # Ersetzt RELEASE, ohne andere Werte anzufassen oder .env je halb zu schreiben.
 set_release() {
-    sed "s/^RELEASE=.*/RELEASE=$1/" .env > .env.neu
-    chmod 600 .env.neu
-    mv .env.neu .env
+    # Bei voller Platte bleibt die bisherige Datei mit allen Zugangsdaten unberührt.
+    (umask 077 && sed "s/^RELEASE=.*/RELEASE=$1/" .env > .env.neu) &&
+        [ "$(wc -l < .env.neu)" -eq "$(wc -l < .env)" ] && mv .env.neu .env
 }
 start() {
     git checkout --quiet --detach "$1" >> "$log" 2>&1 || return 1
-    set_release "$1"
+    set_release "$1" || return 1
     docker compose up -d --remove-orphans --wait --wait-timeout 300 >> "$log" 2>&1
+}
+
+migrations_differ() {
+    [ -n "$(git diff --name-only "$1" "$2" -- 'backend/apps/*/migrations/*.py')" ]
 }
 
 # Als Funktion, weil git checkout diese Datei während der Ausführung austauscht.
 main() {
+    # Ein abgebrochener Actions-Lauf darf kein halbes Deployment hinterlassen.
+    trap '' HUP PIPE
     cd "$(dirname "$0")/.."
     # Ausgecheckte Dateien müssen für die Benutzer in den Images lesbar bleiben.
     umask 022
@@ -43,12 +50,23 @@ main() {
     git fetch --quiet origin main >> "$log" 2>&1 || fail "GitHub ist nicht erreichbar."
     target=$(git rev-parse --verify --quiet "${1:-origin/main}^{commit}") || fail "Unbekannter Commit."
     git merge-base --is-ancestor "$target" origin/main || fail "Der Commit gehört nicht zu main."
-    previous=$(git rev-parse HEAD)
+    # Maßgeblich ist der zuletzt gestartete Stand, nicht der ausgecheckte.
+    previous=$(git rev-parse --verify --quiet "$(setting RELEASE)^{commit}") || previous=$(git rev-parse HEAD)
+    if git merge-base --is-ancestor "$target" "$previous" && migrations_differ "$target" "$previous"; then
+        fail "Der Commit ist älter als der laufende Stand und kennt dessen Migrationen nicht; siehe docs/DEPLOYMENT_UBUNTU.md."
+    fi
     free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1048576) }')
     [ "$free" -ge 6 ] || fail "Nur $free GB frei, benötigt werden 6 GB."
 
-    if [ -n "$(docker compose ps -q db)" ]; then
+    project=$(docker compose config 2>> "$log" | sed -n 's/^name: //p')
+    [ -n "$project" ] || fail "Die Compose-Konfiguration ist ungültig."
+    volume=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" \
+        --filter "label=com.docker.compose.volume=db-data") || fail "Docker antwortet nicht."
+    if [ -z "$volume" ]; then
+        say "Erste Installation, noch keine Datenbank zu sichern"
+    else
         say "Datenbank sichern"
+        docker compose up -d --wait --no-recreate db >> "$log" 2>&1 || fail "Die Datenbank startet nicht."
         scripts/backup.sh backups/deploy >> "$log" 2>&1 || fail "Sicherung fehlgeschlagen."
         # Nur eigene Archive und Protokolle dieses Ordners, die fünf neuesten bleiben.
         ls -1t backups/deploy/datenstream-*.dump | tail -n +6 | xargs -r rm -f --
@@ -73,7 +91,7 @@ main() {
     if [ "$previous" = "$target" ]; then
         fail "Die Dienste wurden nicht bereit."
     fi
-    if [ -n "$(git diff --name-only "$previous" "$target" -- 'backend/apps/*/migrations/*.py')" ]; then
+    if migrations_differ "$previous" "$target"; then
         fail "Die Dienste wurden nicht bereit. Der Stand enthält Migrationen, deshalb kein automatischer Rückfall; siehe docs/DEPLOYMENT_UBUNTU.md."
     fi
     say "Die Dienste wurden nicht bereit, voriger Stand wird gestartet"

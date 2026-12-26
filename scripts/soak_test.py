@@ -29,6 +29,9 @@ MIN_VIDEO = 0.99  # Anteil der Streammessungen mit voller Bildrate
 FPS_TOLERANCE = 0.95
 MAX_MEMORY_GROWTH = 0.25  # letzter gegen zweiten Abschnitt des Laufs
 MIN_DISK_FREE = 0.10
+MIN_HEALTHY = 0.99  # Anteil der Messungen, in denen jeder Dienst da und gesund ist
+MIN_UNDISTURBED = 0.95  # Anteil der Messungen ohne eine Störung aus FAULTS
+FAULTS = ("data", "beat", "worker", "control_worker", "runner", "memory")
 READY = (
     "import urllib.request as u; print(u.urlopen(u.Request('http://127.0.0.1:8000/health/ready/',"
     " headers={'Host': 'localhost'}), timeout=5).read().decode())"
@@ -46,12 +49,12 @@ def compose(*args: str, timeout: int = 50) -> str:
 
 
 def containers() -> dict:
-    ids = compose("ps", "-q").split()
+    ids = compose("ps", "-q", "--all").split()
     if not ids:
         raise RuntimeError("Keine Container")
     template = (
         '{{index .Config.Labels "com.docker.compose.service"}}\t{{.RestartCount}}\t'
-        "{{.State.StartedAt}}\t{{if .State.Health}}{{.State.Health.Status}}{{end}}"
+        "{{.State.StartedAt}}\t{{if not .State.Running}}beendet{{else if .State.Health}}{{.State.Health.Status}}{{end}}"
     )
     lines = subprocess.run(
         ["docker", "inspect", "-f", template, *ids],
@@ -60,6 +63,8 @@ def containers() -> dict:
     result = {}
     for line in lines:
         name, restarts, started, health = line.split("\t")
+        if name in ("migrate", "demo-data"):  # enden planmäßig
+            continue
         result[name] = {"restarts": int(restarts), "started": started, "health": health}
     stats = subprocess.run(
         ["docker", "stats", "--no-stream", "--format", "{{.ID}}\t{{.CPUPerc}}\t{{.MemUsage}}\t"
@@ -189,6 +194,25 @@ def evaluate(header: dict, rows: list[dict]) -> tuple[bool, str]:
             f"| {statistics.median(memory):.0f} MB | {max(memory):.0f} MB "
             f"| {'zu kurz' if rise is None else f'{rise:+.0%}'} |"
         )
+    known = {name for name, items in services.items() if items}
+    healthy = sum(
+        bool(row["containers"])
+        and set(row["containers"]) >= known
+        and all(item["health"] in ("healthy", "") for item in row["containers"].values())
+        for row in rows
+    ) / max(1, len(rows))
+    checks.append(("Alle Dienste vorhanden und gesund", healthy >= MIN_HEALTHY, f"{healthy:.2%}"))
+    faults = [
+        [key for key in app["conditions"] if key in FAULTS or key.startswith(("stream:", "youtube:"))]
+        for app in apps
+    ]
+    quiet = sum(not keys for keys in faults) / max(1, len(rows))
+    seen = sorted({key for keys in faults for key in keys})
+    checks.append(
+        ("Betrieb ohne Störung", quiet >= MIN_UNDISTURBED,
+         f"{quiet:.2%}" + (f", aufgetreten: {', '.join(seen)}" if seen else ""))
+    )  # fmt: skip
+    kinds = {run["kind"] for app in apps for run in app["runs"]}
     checks.append(("Kein anhaltender Speicherzuwachs", not leaks, ", ".join(leaks) or "keiner"))
     free = [
         app["host"]["disk_free"] / app["host"]["disk_total"]
@@ -201,6 +225,8 @@ def evaluate(header: dict, rows: list[dict]) -> tuple[bool, str]:
     lines = ["# Dauerlauftest", "", f"Beginn {header['started']}, {len(rows)} Messungen.", ""]
     passed = all(ok for _, ok, _ in checks)
     lines += [f"**Ergebnis: {'bestanden' if passed else 'nicht bestanden'}**", ""]
+    if kinds and "broadcast" not in kinds:
+        lines += ["Nur lokale Teststreams; kein Nachweis für die Übertragung zu YouTube.", ""]
     lines += ["| Kriterium | Ergebnis | Wert |", "| --- | --- | --- |"]
     lines += [f"| {name} | {'ja' if ok else 'NEIN'} | {text} |" for name, ok, text in checks]
     lines += ["", "## Streams", ""]
@@ -261,6 +287,11 @@ def main() -> int:
         passed, text = evaluate(*read(args.file))
         print(text, end="")
         return 0 if passed else 1
+    # Wie scripts/deploy.sh: ohne andere Angabe gilt der Produktions-Stack.
+    os.environ.setdefault("COMPOSE_FILE", "compose.yaml:compose.production.yaml")
+    if errors := sample().get("errors"):
+        print("Messung nicht möglich:", *errors, sep="\n  ", file=sys.stderr)
+        return 1
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = args.resume or ROOT / "backups" / "soak" / f"{stamp}.jsonl"
     if args.command == "start":

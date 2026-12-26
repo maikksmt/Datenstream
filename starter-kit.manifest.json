@@ -66,7 +66,9 @@
     "scripts/install_into_repo.py",
     "scripts/validate_starter_kit.py",
     "starter-kit.manifest.json",
-    "tests/starter_kit/test_tools.py"
+    "tests/starter_kit/test_tools.py",
+    "LICENSE",
+    "NOTICE"
   ],
   "skills": [
     "dashboard-design",

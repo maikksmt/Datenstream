@@ -66,7 +66,7 @@ class SoakTests(unittest.TestCase):
         data = rows()
         for row in data[:10]:
             row["app"] = None
-        self.assertEqual(self.failed(data), name)
+        self.assertEqual(self.failed(data), [*name, "Betrieb ohne Störung"])
 
     def test_run_without_streams_is_a_failure(self) -> None:
         data = rows()
@@ -80,6 +80,28 @@ class SoakTests(unittest.TestCase):
             row["containers"]["web"]["started"] = "2026-01-01T01:00:00Z"
         self.assertEqual(self.failed(data), ["Containerneustarts"])
         self.assertIn("Container web: gestartet", soak.evaluate(self.header, data)[1])
+
+    def test_stopped_or_unhealthy_service_is_a_failure(self) -> None:
+        name = ["Alle Dienste vorhanden und gesund"]
+        data = rows()
+        for row in data[60:]:
+            row["containers"]["web"]["health"] = "beendet"
+        self.assertEqual(self.failed(data), name)
+        data = rows()
+        for row in data[60:]:
+            row["containers"] = {"db": row["containers"]["web"]}
+        self.assertEqual(self.failed(data), name)
+
+    def test_lasting_fault_is_a_failure(self) -> None:
+        for key in ("data", "stream:1"):
+            data = rows()
+            for row in data[60:]:
+                row["app"]["conditions"] = [key]
+            self.assertEqual(self.failed(data), ["Betrieb ohne Störung"])
+
+    def test_local_streams_are_named(self) -> None:
+        text = soak.evaluate(self.header, rows(kind="local_test"))[1]
+        self.assertIn("kein Nachweis für die Übertragung zu YouTube", text)
 
     def test_growing_memory_is_a_failure(self) -> None:
         data = rows()

@@ -203,7 +203,11 @@ function Notifications({ data, reload }: { data: System; reload: () => void }) {
           ],
           [
             'Externe Ausfallmeldung',
-            notifications.heartbeat ? 'Lebenszeichen je Minute' : 'nicht eingerichtet',
+            !notifications.heartbeat
+              ? 'nicht eingerichtet'
+              : notifications.heartbeat_at
+                ? `letztes Lebenszeichen angenommen ${ago(notifications.heartbeat_at)}`
+                : 'Lebenszeichen wird nicht angenommen',
           ],
           [
             'Letzte Testmeldung',
@@ -223,7 +227,12 @@ function Notifications({ data, reload }: { data: System; reload: () => void }) {
           {
             title: 'Gemeldet',
             cell: (row) =>
-              row.delivery_error || (row.notified_at ? at(row.notified_at) : 'noch nicht'),
+              row.delivery_error ||
+              (row.notified_at
+                ? at(row.notified_at)
+                : row.reportable
+                  ? 'noch nicht'
+                  : 'nur Anzeige'),
           },
         ]}
       />

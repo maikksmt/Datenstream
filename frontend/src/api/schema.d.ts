@@ -1323,6 +1323,8 @@ export interface components {
             readonly opened_at: string;
             /** Format: date-time */
             readonly notified_at: string | null;
+            /** @description false: nur Anzeige, keine Meldung */
+            reportable: boolean;
             delivery_error: string;
         };
         Allowed: {
@@ -1990,6 +1992,11 @@ export interface components {
             channels: components["schemas"]["ChannelsEnum"][];
             /** @description Lebenszeichen an eine externe Überwachung */
             heartbeat: boolean;
+            /**
+             * Format: date-time
+             * @description Zuletzt angenommen
+             */
+            readonly heartbeat_at: string | null;
             last_test: components["schemas"]["NotifyResult"] | null;
             alerts: components["schemas"]["Alert"][];
         };

@@ -1943,6 +1943,9 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        reportable:
+          type: boolean
+          description: 'false: nur Anzeige, keine Meldung'
         delivery_error:
           type: string
       required:
@@ -1950,6 +1953,7 @@ components:
       - key
       - notified_at
       - opened_at
+      - reportable
       - text
     Allowed:
       type: object
@@ -3563,6 +3567,12 @@ components:
         heartbeat:
           type: boolean
           description: Lebenszeichen an eine externe Überwachung
+        heartbeat_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: Zuletzt angenommen
         last_test:
           allOf:
           - $ref: '#/components/schemas/NotifyResult'
@@ -3575,6 +3585,7 @@ components:
       - alerts
       - channels
       - heartbeat
+      - heartbeat_at
       - last_test
     NotifyResult:
       type: object

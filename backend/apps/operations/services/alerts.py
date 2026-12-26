@@ -20,15 +20,29 @@ def evaluate(now=None) -> None:
         alert.resolved_at = now
         alert.save(update_fields=["resolved_at"])
     for item in present.values():
+        values = {"text": item.text, "level": item.level, "reportable": item.after is not None}
         alert, _ = Alert.objects.get_or_create(
-            key=item.key, resolved_at=None, defaults={"text": item.text, "opened_at": now}
+            key=item.key,
+            resolved_at=None,
+            defaults={**values, "opened_at": now, "level_since": now},
         )
-        if alert.text != item.text:
-            alert.text = item.text
-            alert.save(update_fields=["text"])
-        due = item.after is not None and now - alert.opened_at >= item.after
-        if due and (alert.notified_at is None or now - alert.notified_at >= REPEAT):
-            _deliver(alert, f"{TITLE}: Störung", alert.text, urgent=True, notified_at=now)
+        if item.level > alert.level:
+            alert.level_since = now
+        for name, value in values.items():
+            setattr(alert, name, value)
+        alert.save(update_fields=[*values, "level_since"])
+        if item.after is None or now - alert.level_since < item.after:
+            continue
+        worse = item.level > alert.notified_level
+        if worse or alert.notified_at is None or now - alert.notified_at >= REPEAT:
+            _deliver(
+                alert,
+                f"{TITLE}: Störung",
+                alert.text,
+                urgent=True,
+                notified_at=now,
+                notified_level=item.level,
+            )
     # Entwarnung nur für Gemeldetes; lange Unzustellbares ist überholt.
     for alert in Alert.objects.filter(
         resolved_at__gt=now - RETRY_CLOSING, notified_at__isnull=False, closing_sent=False

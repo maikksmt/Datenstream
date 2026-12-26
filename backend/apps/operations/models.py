@@ -50,6 +50,11 @@ class Alert(models.Model):
     key = models.CharField(max_length=100)
     text = models.CharField("Meldung", max_length=300)
     opened_at = models.DateTimeField("Seit")
+    # Eine Verschärfung derselben Störung wird sofort neu gemeldet, nicht erst am nächsten Tag.
+    level = models.PositiveSmallIntegerField("Stufe", default=1)
+    level_since = models.DateTimeField("Stufe seit")
+    notified_level = models.PositiveSmallIntegerField(default=0)
+    reportable = models.BooleanField("Wird gemeldet", default=True)
     notified_at = models.DateTimeField("Zuletzt gemeldet", null=True, blank=True)
     resolved_at = models.DateTimeField("Behoben", null=True, blank=True)
     # Ausstehende Entwarnung oder gescheiterte Zustellung wird beim nächsten Takt wiederholt.

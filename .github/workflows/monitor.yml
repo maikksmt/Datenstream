@@ -1,7 +1,8 @@
 name: Monitor
 
 # Erreichbarkeit von außen. Schlägt ein Lauf fehl, benachrichtigt GitHub den Inhaber.
-# Zeitgesteuerte Läufe können sich verspäten; schneller meldet ein eigener Dienst, siehe
+# Nur Ergänzung: Zeitgesteuerte Läufe verspäten sich, und GitHub schaltet sie in öffentlichen
+# Repositories nach 60 Tagen ohne Aktivität ab. Maßgeblich ist NOTIFY_HEARTBEAT_URL, siehe
 # docs/OPERATIONS.md. Ohne MONITOR_ENABLED=true wird nichts geprüft.
 on:
   schedule:
@@ -21,5 +22,6 @@ jobs:
           URL: ${{ secrets.MONITOR_URL }}
         run: |
           test -n "$URL"
-          curl --fail --silent --show-error --proto '=https' --max-time 20 \
+          # Ohne Fehlertext von curl: Er nennt die Adresse, das Protokoll ist öffentlich.
+          curl --fail --silent --proto '=https' --max-time 20 \
             --retry 3 --retry-delay 20 --retry-all-errors --output /dev/null "$URL"

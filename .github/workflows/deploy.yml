@@ -39,6 +39,8 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           TARGET: ${{ secrets.DEPLOY_TARGET }}
         run: |
+          # Fehlermeldungen von ssh nennen nur den Host; auch der bleibt aus dem Protokoll.
+          echo "::add-mask::${TARGET#*@}"
           umask 077
           mkdir -p "$RUNNER_TEMP/ssh"
           trap 'rm -rf "$RUNNER_TEMP/ssh"' EXIT
