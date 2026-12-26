@@ -45,7 +45,7 @@ export function ProfilesPage() {
         {({ results }) => (
           <div className="cc-cards">
             {results.map((profile) => (
-              <ProfileCard key={profile.id} profile={profile} />
+              <ProfileCard key={profile.id} profile={profile} reload={resource.reload} />
             ))}
             {results.length === 0 && <p className="cc-empty">Keine Profile vorhanden.</p>}
           </div>

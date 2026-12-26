@@ -593,3 +593,8 @@
     gap: 0.25rem;
   }
 }
+.cc h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--soft);
+}

@@ -39,7 +39,7 @@ export function YouTubePage({ outcome }: { outcome: string | null }) {
   )
 }
 
-/** Vier getrennte Voraussetzungen, damit erkennbar ist, woran es gerade liegt. */
+/** Getrennte Voraussetzungen, damit erkennbar ist, woran es gerade liegt. */
 function steps(data: YouTube) {
   const usable = data.connections.filter((item) => item.status === 'connected')
   const lost = data.connections.some((item) => item.status === 'reauth_required')
@@ -85,6 +85,15 @@ function steps(data: YouTube) {
       detail: usable.some((item) => item.writes_enabled)
         ? 'Dieses System darf auf dem Kanal Sendungen anlegen.'
         : 'Die Sperre ist aktiv. Ohne Ihre Freigabe legt das System nichts auf YouTube an.',
+    },
+    {
+      key: 'public',
+      label: 'Öffentliche Sendungen freigegeben',
+      ok: usable.some((item) => item.public_enabled) ? true : null,
+      blocking: false,
+      detail: usable.some((item) => item.public_enabled)
+        ? 'Auch öffentliche Sendungen sind möglich.'
+        : 'Möglich sind nur private und nicht gelistete Sendungen. Für die ersten Tests genügt das.',
     },
   ]
 }
@@ -183,6 +192,12 @@ function Content({
                     {item.writes_enabled ? 'aufgehoben' : 'aktiv'}
                   </Badge>,
                 ],
+                [
+                  'Öffentliche Sendungen',
+                  <Badge key="p" tone={item.public_enabled ? 'ok' : 'idle'}>
+                    {item.public_enabled ? 'freigegeben' : 'gesperrt'}
+                  </Badge>,
+                ],
                 ['Verbunden am', at(item.connected_at)],
                 ['Zuletzt bestätigt', at(item.verified_at)],
               ]}
@@ -228,6 +243,36 @@ function Content({
                       Danach dürfen berechtigte Konten und freigegebene Zeitpläne auf „
                       {item.channel_title}“ Sendungen anlegen und starten. Jetzt startet noch
                       nichts.
+                    </p>
+                  </ConfirmButton>
+                )}
+                {item.public_enabled ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void run(async () => {
+                        set(await call<YouTube>('POST', `${path}/public/`, { enabled: false }))
+                      }, 'Öffentliche Sendungen gesperrt.')
+                    }}
+                  >
+                    Öffentlich sperren
+                  </button>
+                ) : (
+                  <ConfirmButton
+                    label="Öffentlich freigeben"
+                    title="Öffentliche Sendungen freigeben?"
+                    disabled={busy || !connected || !item.writes_enabled}
+                    onConfirm={() => {
+                      void run(async () => {
+                        set(await call<YouTube>('POST', `${path}/public/`, { enabled: true }))
+                      }, 'Öffentliche Sendungen freigegeben. Es wurde nichts gestartet.')
+                    }}
+                  >
+                    <p>
+                      Danach können Sendungen mit der Sichtbarkeit „öffentlich“ auf „
+                      {item.channel_title}“ für alle sichtbar laufen, auch über freigegebene
+                      Zeitpläne und die Wiederanlaufregel. Jetzt startet noch nichts.
                     </p>
                   </ConfirmButton>
                 )}

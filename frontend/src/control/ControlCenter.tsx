@@ -115,6 +115,14 @@ export default function ControlCenter() {
   return (
     <SessionContext value={value}>
       <div className="cc">
+        {error !== null && (
+          <div className="cc-main">
+            <ErrorNotice error={error} />
+            <button type="button" onClick={expired}>
+              Anmeldung erneut prüfen
+            </button>
+          </div>
+        )}
         {value.session.user ? <Shell /> : <Login onSession={accept} />}
         {question && <PasswordDialog onSession={accept} onDone={question.resolve} />}
       </div>
@@ -251,6 +259,15 @@ function Shell() {
   const [menuAt, setMenuAt] = useState<string | null>(null)
   const { run, busy, feedback } = useAction()
   const main = useRef<HTMLElement>(null)
+  const first = useRef(true)
+  useEffect(() => {
+    const heading = main.current?.querySelector('h1')?.textContent
+    const label = heading ?? NAVIGATION.findLast((item) => path.startsWith(item.href))?.label
+    document.title = `${label ?? 'Control Center'} · Datenstream`
+    // Nach einem Seitenwechsel beginnt Vorlesen und Tastaturbedienung beim neuen Inhalt.
+    if (!first.current) main.current?.focus({ preventScroll: true })
+    first.current = false
+  }, [path])
   const open = menuAt === path
   const active = (href: string) => (href === '/control/' ? path === href : path.startsWith(href))
   return (

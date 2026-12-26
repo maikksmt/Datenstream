@@ -30,9 +30,9 @@ async function confirm(page: Page, button: string) {
   await page.getByRole('dialog').getByRole('button', { name: button }).click()
 }
 
-async function stopRunning(page: Page) {
-  await page.getByRole('button', { name: 'Stoppen' }).click()
-  await confirm(page, 'Stoppen')
+async function stopRunning(page: Page, button: string) {
+  await page.getByRole('button', { name: button }).click()
+  await confirm(page, button)
   await expect(page.getByRole('heading', { name: 'Letzte Sitzung' })).toBeVisible({
     timeout: 40_000,
   })
@@ -107,7 +107,7 @@ test('lokaler Test sendet echtes Video und wird geprüft', async ({ page }) => {
     .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth), { timeout: 20_000 })
     .toBeGreaterThan(600)
   await page.waitForTimeout(6000) // genug Material für die Prüfung der Aufnahme
-  await stopRunning(page)
+  await stopRunning(page, 'Test beenden')
   await expect(badge(page, 'Bild und Ton in Ordnung')).toBeVisible({ timeout: 20_000 })
 })
 
@@ -145,7 +145,18 @@ test('YouTube-Ablauf gegen den Simulator', async ({ page }) => {
   await page.getByRole('button', { name: 'Live schalten' }).click()
   await confirm(page, 'Live schalten')
   await expect(badge(page, 'live').last()).toBeVisible({ timeout: 60_000 })
-  await stopRunning(page)
+
+  // Der Encoder pausiert, die Sendung selbst bleibt dabei bestehen.
+  const broadcast = await page.locator('code').first().textContent()
+  await page.getByRole('button', { name: 'Encoder anhalten' }).click()
+  await confirm(page, 'Encoder anhalten')
+  await expect(badge(page, 'Encoder angehalten, Sendung offen')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Encoder fortsetzen' }).click()
+  await expect(badge(page, 'LIVE')).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('code').first()).toHaveText(broadcast ?? '')
+
+  await stopRunning(page, 'Sendung endgültig beenden')
+  await expect(page.getByText('YouTube: auf YouTube beendet')).toBeVisible({ timeout: 40_000 })
   await page.goto('/control/youtube/')
   await page.getByRole('button', { name: 'Sendesperre aktivieren' }).click()
   await expect(page.getByText('Sendesperre aktiviert.')).toBeVisible()

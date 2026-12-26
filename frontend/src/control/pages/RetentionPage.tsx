@@ -45,12 +45,22 @@ const same = (a: Record<string, number>, b: Record<string, number>) =>
 
 export function RetentionPage() {
   const resource = useResource<Retention>('retention/', 15_000)
+  const [saved, setSaved] = useState(false)
   return (
     <>
       <h1>Aufbewahrung</h1>
       <Loaded resource={resource}>
         {(data) => (
-          <Content key={data.version} data={data} set={resource.set} reload={resource.reload} />
+          <>
+            {saved && <Notice tone="ok">Fristen gespeichert.</Notice>}
+            <Content
+              key={data.version}
+              data={data}
+              set={resource.set}
+              reload={resource.reload}
+              onSaved={setSaved}
+            />
+          </>
         )}
       </Loaded>
     </>
@@ -61,10 +71,12 @@ function Content({
   data,
   set,
   reload,
+  onSaved,
 }: {
   data: Retention
   set: (data: Retention) => void
   reload: () => void
+  onSaved: (saved: boolean) => void
 }) {
   const { can } = useSession()
   const { run, busy, feedback } = useAction()
@@ -117,6 +129,7 @@ function Content({
         <form
           onSubmit={(event) => {
             event.preventDefault()
+            onSaved(false)
             void run(async () => {
               set(
                 await call<Retention>('PUT', 'retention/', {
@@ -124,7 +137,7 @@ function Content({
                   expected_version: data.version,
                 }),
               )
-            }, 'Fristen gespeichert.')
+            }).then(onSaved)
           }}
         >
           <div className="cc-grid">

@@ -87,9 +87,10 @@ class VideoSerializer(serializers.Serializer):
 class RecoverySerializer(serializers.Serializer):
     encoder_restarts = serializers.IntegerField(
         min_value=0,
-        max_value=10,
-        default=3,
-        help_text="Neustarts von Browser und Encoder je Stunde innerhalb einer Sitzung.",
+        max_value=20,
+        default=6,
+        help_text="Neustarts von Browser und Encoder je Stunde innerhalb einer Sitzung, mit "
+        "Wartezeiten von 5 Sekunden bis 5 Minuten.",
     )
     resume_after_interruption = serializers.BooleanField(
         default=False,

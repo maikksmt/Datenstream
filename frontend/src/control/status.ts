@@ -10,6 +10,8 @@ const TONES: Record<ProfileSummary['status'], Tone> = {
   local_test: 'active',
   encoding: 'active',
   preview: 'active',
+  paused: 'warn',
+  unconfirmed: 'warn',
   live: 'active',
   stopping: 'warn',
   failed: 'bad',
@@ -20,7 +22,10 @@ export const profileTone = (status: ProfileSummary['status']): Tone => TONES[sta
 
 export function runTone(run: Run): Tone {
   if (run.active) return run.state === 'running' ? 'active' : 'warn'
-  if (run.state === 'failed' || run.state === 'interrupted') return 'bad'
+  if (run.state === 'failed' || run.state === 'interrupted' || run.error) return 'bad'
+  // Lokal beendet heißt noch nicht, dass auch die Sendung auf YouTube beendet ist.
+  if (run.youtube?.external === 'unknown') return 'bad'
+  if (run.youtube?.external === 'open' || run.youtube?.external === 'pending') return 'warn'
   return run.probe && run.probe.ok === false ? 'warn' : 'ok'
 }
 
@@ -32,6 +37,11 @@ export const PRIVACY: Record<string, string> = {
   private: 'privat',
   unlisted: 'nicht gelistet',
   public: 'öffentlich',
+}
+export const TRIGGER: Record<string, string> = {
+  manual: 'von Hand',
+  schedule: 'Zeitplan',
+  replacement: 'Ersatzübertragung',
 }
 export const LIFE_CYCLE: Record<string, string> = {
   created: 'angelegt, unvollständig',

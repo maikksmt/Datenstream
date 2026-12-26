@@ -125,19 +125,25 @@ class BrowserTest(unittest.TestCase):
 class ProcessTest(unittest.TestCase):
     def test_token_is_not_inherited_and_descendants_end(self):
         with (
-            tempfile.TemporaryDirectory() as folder,
             mock.patch.dict("os.environ", RUNNER_TOKEN="geheim"),
         ):
-            log = Path(folder) / "log"
-            process = Process(
-                "x", ["sh", "-c", "env; trap '' TERM; sleep 60 & wait"], log=log, env={}
-            )
+            process = Process("x", ["sh", "-c", "env >&2; trap '' TERM; sleep 60 & wait"], env={})
             time.sleep(0.3)
             self.assertGreater(Usage().measure({process.pid})["memory_bytes"], 0)
             process.stop(patience=0.2)
             self.assertIsNotNone(process.exit_code())
             self.assertEqual(Usage().measure({process.pid})["memory_bytes"], 0)
-            self.assertNotIn("geheim", log.read_text())
+            self.assertTrue(process._lines)
+            self.assertNotIn("geheim", "".join(process._lines))
+
+    def test_endless_output_stays_small_and_the_last_line_survives(self):
+        process = Process(
+            "x", ["sh", "-c", "head -c 3000000 /dev/zero >&2; seq 5000 >&2; echo Ende >&2"], env={}
+        )
+        process._child.wait(20)
+        self.assertEqual(process.last_line, "Ende")
+        self.assertLess(sum(map(len, process._lines)), 60 * 401)
+        process.stop()
 
 
 @unittest.skipUnless(shutil.which("openssl"), "openssl fehlt")
@@ -249,9 +255,13 @@ class FakeSession:
     def __init__(self, config, control, run_id, lease, epoch, display):
         self.run_id, self.lease, self.wanted_epoch, self.display = run_id, lease, epoch, display
         self.phase, self.key, self.stops, self.acknowledged = "starting", "", [], 0
+        self.alive, self.paused, self.error = True, False, ""
 
     def start(self):
         pass
+
+    def is_alive(self):
+        return self.alive
 
     def join(self, timeout=None):
         pass
@@ -310,6 +320,23 @@ class SupervisorTest(unittest.TestCase):
         self.supervisor.step()
         self.assertEqual(list(self.supervisor.sessions), ["2"])
 
+    def test_a_dead_session_frees_its_place(self):
+        self.control.runs = [row("1")]
+        self.supervisor.step()
+        self.supervisor.sessions["1"].alive = False
+        self.control.runs = []
+        self.supervisor.step()
+        self.assertEqual(self.control.body["runs"][0]["phase"], "failed")
+        self.assertEqual(self.supervisor.sessions, {})
+
+    def test_pausing_reaches_running_and_new_sessions(self):
+        self.control.runs = [row("1"), row("2") | {"paused": True}]
+        self.supervisor.step()
+        self.assertEqual([s.paused for s in self.supervisor.sessions.values()], [False, True])
+        self.control.runs = [row("1") | {"paused": True}, row("2")]
+        self.supervisor.step()
+        self.assertEqual([s.paused for s in self.supervisor.sessions.values()], [True, False])
+
     def test_a_foreign_lease_ends_the_old_session(self):
         self.control.runs = [row("1")]
         self.supervisor.step()
@@ -364,6 +391,61 @@ class SessionTest(unittest.TestCase):
 
         session._attempt = stop
         self.assertEqual(session._supervise(), "stopped")
+
+    def test_waiting_grows_with_every_failure(self):
+        session = self.session([Failure("x")] * 9, restarts=8)
+        pauses = []
+        session._halt.wait = lambda pause=0: pauses.append(pause)
+        session._supervise()
+        self.assertEqual(pauses, [5, 10, 20, 40, 80, 160, 300, 300])
+
+    def test_a_failed_check_still_reports_the_end(self):
+        session = self.session([])
+        session._supervise = lambda: "stopped"
+        session._recorded = True
+        session._probe_recording = mock.Mock(side_effect=ValueError)
+        session.run()
+        self.assertEqual(session.phase, "stopped")
+        session = self.session([])
+        session._supervise = lambda: "stopped"
+        session._tear_down = mock.Mock(side_effect=RuntimeError)
+        session.run()
+        self.assertEqual(session.phase, "stopped")
+
+    def test_pause_keeps_the_session_and_sends_nothing(self):
+        session = self.session([])
+        session.paused = True
+
+        def wait(pause=0):
+            self.assertEqual(session.phase, "paused")
+            session.paused = False
+            return False
+
+        session._halt.wait = wait
+        session._attempt = mock.Mock(return_value=None)
+        self.assertEqual(session._supervise(), "stopped")
+        session._attempt.assert_called_once()
+        self.assertEqual(session.restarts, 0)
+
+    def test_abort_kills_without_waiting_for_the_session(self):
+        session = self.session([])
+        process = Process("x", ["sleep", "60"], env={})
+        session._processes.append(process)
+        session.request_stop(abort=True)
+        self.assertEqual(process._child.wait(2), -9)
+        process.stop()
+
+    def test_a_lost_map_restarts_the_browser(self):
+        session = self.session([])
+        session._video = mock.Mock(bitrate_kbps=1)
+        session._halt.wait = lambda pause=0: False
+        session._send_preview = lambda *_: 0.0
+        page = mock.Mock(state="broken", age=0)
+        with (
+            mock.patch("datenstream_runner.session.PAGE_BROKEN_AFTER", 0.01),
+            self.assertRaisesRegex(Failure, "WebGL"),
+        ):
+            session._watch(mock.Mock(age=0, values={}), page, Path("/x"), 0)
 
     def test_events_are_kept_until_the_control_confirmed_them(self):
         session = self.session([])

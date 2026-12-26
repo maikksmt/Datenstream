@@ -3,6 +3,7 @@ import { ControlError, call, fieldErrors } from './api'
 import type { Configuration, Options, StationOption } from './api'
 import { EFFECT_TEXT, GROUPS, withValue, withoutValue } from './configFields'
 import type { FieldSpec, Values } from './configFields'
+import { guardLeaving } from './router'
 import { ErrorNotice, Field, Notice, Panel, useAction } from './ui'
 import { useResource } from './useResource'
 
@@ -36,7 +37,11 @@ export function ConfigForm({
       event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
+    const release = guardLeaving(() =>
+      window.confirm('Ungespeicherte Änderungen verwerfen und die Seite verlassen?'),
+    )
     return () => {
+      release()
       window.removeEventListener('beforeunload', warn)
     }
   }, [changed])

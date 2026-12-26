@@ -52,6 +52,9 @@ class Supervisor:
     def step(self) -> None:
         if self.superseded:
             return
+        for session in self.sessions.values():
+            if not session.is_alive() and session.phase not in ("stopped", "failed"):
+                session.phase, session.error = "failed", "Die Sitzung wurde unerwartet beendet."
         reports = {key: session.report() for key, session in self.sessions.items()}
         try:
             answer = self.control.sync(
@@ -105,6 +108,7 @@ class Supervisor:
                 session.request_stop()
             else:
                 session.wanted_epoch = max(session.wanted_epoch, row["epoch"])
+                session.paused = bool(row.get("paused"))
         used = {session.display for session in self.sessions.values()}
         for run_id, row in leases.items():
             if run_id in self.sessions:
@@ -114,6 +118,7 @@ class Supervisor:
             session = self._session_class(
                 self.config, self.control, run_id, row["lease"], row["epoch"], display
             )
+            session.paused = bool(row.get("paused"))
             self.sessions[run_id] = session
             session.start()
             logger.info("Sitzung %s beginnt", run_id)

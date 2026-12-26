@@ -3,7 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { withValue, withoutValue } from '../src/control/configFields'
 import ControlCenter from '../src/control/ControlCenter'
 import { fieldErrors, intentKey } from '../src/control/api'
+import type { Run } from '../src/control/api'
 import { bytes, duration, plain } from '../src/control/format'
+import { guardLeaving, navigate } from '../src/control/router'
+import { runTone } from '../src/control/status'
 
 type Answer = [status: number, body: unknown]
 let answers: Record<string, Answer | (() => Answer)>
@@ -67,6 +70,7 @@ const youtube = (writes: boolean) => ({
       status: 'connected',
       status_detail: '',
       writes_enabled: writes,
+      public_enabled: false,
       live_access: 'not_enabled',
       live_detail: 'Noch nicht freigeschaltet, bis zu 24 Stunden.',
       live_checked_at: null,
@@ -162,4 +166,53 @@ test('Feldfehler, Schlüssel und Zahlen sind lesbar', () => {
   expect(duration(3661)).toBe('1 h 1 min')
   expect(plain([])).toBe('leer')
   expect(plain(false)).toBe('nein')
+})
+
+test('ungespeicherte Änderungen gehen beim Seitenwechsel nicht unbemerkt verloren', () => {
+  window.history.replaceState(null, '', '/control/a/')
+  const release = guardLeaving(() => false)
+  navigate('/control/b/')
+  expect(window.location.pathname).toBe('/control/a/')
+  release()
+  navigate('/control/b/')
+  expect(window.location.pathname).toBe('/control/b/')
+})
+
+test('scheitert auch die Sitzungsprüfung, steht das über dem alten Stand', async () => {
+  answers['GET session/'] = [200, session([])]
+  answers['GET youtube/'] = [401, { code: 'not_authenticated', detail: 'Abgelaufen' }]
+  window.history.replaceState(null, '', '/control/youtube/')
+  render(<ControlCenter />)
+  await screen.findByRole('button', { name: 'Abmelden' })
+  answers['GET session/'] = [503, { detail: 'Server startet' }]
+  fireEvent.click(await screen.findByRole('button', { name: 'Erneut laden' }))
+  await screen.findByRole('button', { name: 'Anmeldung erneut prüfen' })
+})
+
+test('eine im Hintergrund geöffnete Seite lädt beim Sichtbarwerden genau einmal', async () => {
+  answers['GET session/'] = [200, session([])]
+  answers['GET youtube/'] = [200, youtube(false)]
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  window.history.replaceState(null, '', '/control/youtube/')
+  render(<ControlCenter />)
+  await screen.findByText('Wird geladen …')
+  const calls = () => sent.filter((item) => item.path === 'youtube/').length
+  expect(calls()).toBe(0)
+  hidden.mockReturnValue(false)
+  document.dispatchEvent(new Event('visibilitychange'))
+  document.dispatchEvent(new Event('visibilitychange'))
+  await screen.findAllByText(/Kanal A/)
+  expect(calls()).toBe(1)
+})
+
+test('eine auf YouTube noch offene Sendung gilt nicht als sauber beendet', () => {
+  const run = { active: false, state: 'ended', error: '', probe: null }
+  const tone = (external: string | null) =>
+    runTone({ ...run, youtube: external && { external } } as unknown as Run)
+  expect([tone(null), tone('closed'), tone('open'), tone('unknown')]).toEqual([
+    'ok',
+    'ok',
+    'warn',
+    'bad',
+  ])
 })

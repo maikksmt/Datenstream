@@ -1,8 +1,10 @@
+import { call, intentKey } from '../api'
 import type { Overview, ProfileSummary } from '../api'
 import { ago, at, bytes, count, number } from '../format'
 import { KIND, profileTone } from '../status'
-import { Badge, Facts, Link, Loaded, Notice, Panel } from '../ui'
+import { Badge, ConfirmButton, Facts, Link, Loaded, Notice, Panel, useAction } from '../ui'
 import { useResource } from '../useResource'
+import { SentImage, StopText } from './ProfilePage'
 
 const SYSTEM: Record<Overview['data']['system_state'], [string, 'ok' | 'warn' | 'bad']> = {
   ok: ['Abruf planmäßig', 'ok'],
@@ -65,7 +67,7 @@ export function OverviewPage() {
               <h2>Streams</h2>
               <div className="cc-cards">
                 {data.profiles.map((profile) => (
-                  <ProfileCard key={profile.id} profile={profile} />
+                  <ProfileCard key={profile.id} profile={profile} reload={resource.reload} />
                 ))}
               </div>
             </>
@@ -86,7 +88,7 @@ function Tile({ value, label, note }: { value: string; label: string; note: stri
   )
 }
 
-export function ProfileCard({ profile }: { profile: ProfileSummary }) {
+export function ProfileCard({ profile, reload }: { profile: ProfileSummary; reload: () => void }) {
   const { run } = profile
   return (
     <Panel
@@ -94,9 +96,19 @@ export function ProfileCard({ profile }: { profile: ProfileSummary }) {
       aside={<Badge tone={profileTone(profile.status)}>{profile.status_label}</Badge>}
     >
       <p className="cc-soft">{profile.description}</p>
+      {run?.state === 'running' && !run.encoder_paused && (
+        <SentImage id={run.id} beat={run.metrics.frames ?? 0} />
+      )}
       <Facts
         items={[
+          ['Modul', profile.module_title],
           ['Datenquelle', profile.source ?? 'keine'],
+          [
+            'Letzter Abruf',
+            profile.data.last_import_at ? ago(profile.data.last_import_at) : 'keiner',
+          ],
+          ['YouTube-Kanal', profile.target?.name ?? 'keiner'],
+          ['Gewünscht', profile.desired_state === 'running' ? 'läuft' : 'aus'],
           ['Aktuelle Pegel', `${count(profile.data.fresh)} von ${count(profile.data.stations)}`],
           [
             'Neueste Messung',
@@ -119,9 +131,52 @@ export function ProfileCard({ profile }: { profile: ProfileSummary }) {
         ]}
       />
       {!run && profile.last_run?.error && <p className="cc-error">{profile.last_run.error}</p>}
-      <Link className="cc-button" href={`/control/profiles/${profile.id}/`}>
-        Steuern
-      </Link>
+      <div className="cc-actions">
+        <Link className="cc-button" href={`/control/profiles/${profile.id}/`}>
+          Steuern
+        </Link>
+        {!profile.archived && <QuickActions profile={profile} reload={reload} />}
+      </div>
     </Panel>
+  )
+}
+
+/** Die häufigsten Handgriffe ohne Umweg; externe Sendungen starten nur auf der Detailseite. */
+function QuickActions({ profile, reload }: { profile: ProfileSummary; reload: () => void }) {
+  const { run, busy, feedback } = useAction()
+  const act = (path: string, body: object, success: string) => {
+    const key = intentKey()
+    void run(() => call('POST', `profiles/${profile.id}/${path}/`, { key, ...body }), success).then(
+      reload,
+    )
+  }
+  const active = profile.run
+  return (
+    <>
+      {active ? (
+        <ConfirmButton
+          label={active.kind === 'broadcast' ? 'Sendung beenden' : 'Test beenden'}
+          title={active.kind === 'broadcast' ? 'Sendung beenden?' : 'Lokalen Test beenden?'}
+          className="danger"
+          disabled={busy || !profile.allowed.operate || active.state === 'stopping'}
+          onConfirm={() => {
+            act('stop', {}, 'Stop angefordert.')
+          }}
+        >
+          <StopText external={active.kind === 'broadcast'} />
+        </ConfirmButton>
+      ) : (
+        <button
+          type="button"
+          disabled={busy || !profile.allowed.operate || !profile.enabled}
+          onClick={() => {
+            act('start', { kind: 'local_test' }, 'Lokaler Test angefordert.')
+          }}
+        >
+          Lokalen Test starten
+        </button>
+      )}
+      {feedback}
+    </>
   )
 }

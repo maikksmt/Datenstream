@@ -19,9 +19,14 @@ from .relay import Relay
 SPEC_TIMEOUT = 30
 PAGE_START_TIMEOUT = 90
 PAGE_FROZEN_AFTER = 45
+PAGE_BROKEN_AFTER = 30
 ENCODER_START_TIMEOUT = 40
 ENCODER_STALLED_AFTER = 20
 RESTART_WINDOW = 3600
+# Wartezeiten 5, 10, 20 … höchstens 300 s: überbrücken auch eine längere Netzstörung.
+FIRST_PAUSE, LONGEST_PAUSE = 5, 300
+# Gilt nur, bis der erste Auftrag mit der eingestellten Grenze geladen ist.
+RESTARTS_BEFORE_SPEC = 3
 PREVIEW = "Vorschau"
 
 
@@ -39,7 +44,7 @@ class Session(threading.Thread):
         super().__init__(name=f"run-{run_id[:8]}", daemon=True)
         self.config, self.control = config, control
         self.run_id, self.lease, self.display = run_id, lease, display
-        self.wanted_epoch = epoch
+        self.wanted_epoch, self.paused = epoch, False
         self.phase, self.epoch, self.restarts, self.error = "starting", 0, 0, ""
         self.metrics: dict = {}
         self.probe: dict | None = None
@@ -52,7 +57,7 @@ class Session(threading.Thread):
         self._processes: list[Process] = []
         self._relay: Relay | None = None
         self._secrets: tuple[str, ...] = (config.token,)
-        self._recorded, self._max_restarts = False, 0
+        self._recorded, self._max_restarts = False, RESTARTS_BEFORE_SPEC
 
     # --- Schnittstelle für den Aufseher ------------------------------------------------
 
@@ -60,6 +65,10 @@ class Session(threading.Thread):
         """abort beendet sofort: Ohne gültige Lease darf nichts weitersenden."""
         self._abort = self._abort or abort
         self._halt.set()
+        if abort:
+            # Nicht auf den Ablauf warten: Er könnte gerade in einem Netzaufruf stehen.
+            for process in list(self._processes):
+                process.kill()
 
     def event(self, level: str, source: str, message: str) -> None:
         with self._lock:
@@ -100,19 +109,30 @@ class Session(threading.Thread):
         except Exception as exc:  # Der Aufseher und andere Sitzungen laufen weiter.
             self.error = f"Interner Fehler des Runners ({type(exc).__name__})"
         finally:
-            self._tear_down()
-            shutil.rmtree(self._folder, ignore_errors=True)
+            # Der Endzustand muss in jedem Fall gemeldet werden, sonst bliebe der Platz belegt.
+            try:
+                self._finish()
+            except Exception as exc:
+                self.event("warning", "runner", f"Aufräumen unvollständig: {type(exc).__name__}")
+            finally:
+                self.phase = final
+
+    def _finish(self) -> None:
+        self._tear_down()
+        shutil.rmtree(self._folder, ignore_errors=True)
         if self._recorded and not self._abort:
             self.phase = "stopping"
             try:
                 self.probe = self._probe_recording()
-            except (OSError, subprocess.SubprocessError) as exc:
+            except Exception as exc:  # Eine unlesbare Aufnahme beendet nur die Prüfung.
                 self.event("warning", "aufnahme", f"Prüfung nicht möglich: {type(exc).__name__}")
-        self.phase = final
 
     def _supervise(self) -> str:
         failures: deque = deque()
         while not self._halt.is_set():
+            if self.paused:
+                self._rest()
+                continue
             self.phase = "starting"
             try:
                 self._attempt()
@@ -132,10 +152,17 @@ class Session(threading.Thread):
                     return "failed"
                 failures.append(now)
                 self.restarts += 1
-                pause = min(30, 2 ** len(failures))
+                pause = min(LONGEST_PAUSE, FIRST_PAUSE * 2 ** (len(failures) - 1))
                 self.event("warning", "encoder", f"Neustart {self.restarts} in {pause} s")
                 self._halt.wait(pause)
         return "stopped"
+
+    def _rest(self) -> None:
+        """Angehalten: Platz und Sitzung bleiben belegt, aber nichts wird gesendet."""
+        self.phase, self.error, self.metrics = "paused", "", {}
+        self.event("info", "encoder", "Encoder angehalten")
+        while self.paused and not self._halt.wait(1):
+            pass
 
     def _load_spec(self) -> dict:
         deadline = time.monotonic() + SPEC_TIMEOUT
@@ -201,9 +228,10 @@ class Session(threading.Thread):
 
     def _launch(self, name: str, args: list[str], stdout=None) -> Process:
         environment = {"DISPLAY": f":{self.display}", "HOME": str(self._folder)}
-        log = self._folder / f"{name}.log"
-        process = Process(name, args, log=log, env=environment, stdout=stdout)
+        process = Process(name, args, env=environment, stdout=stdout)
         self._processes.append(process)
+        if self._abort:  # Der Abbruch kam, während der Prozess startete.
+            process.kill()
         return process
 
     def _check_processes(self) -> None:
@@ -213,14 +241,8 @@ class Session(threading.Thread):
             if code is not None and process.name != PREVIEW:
                 reason = self._relay.error if self._relay and self._relay.error else ""
                 raise Failure(
-                    f"{process.name} beendet (Code {code}). {reason or self._last_line(process)}"
+                    f"{process.name} beendet (Code {code}). {reason or process.last_line}"
                 )
-
-    def _last_line(self, process: Process) -> str:
-        with contextlib.suppress(OSError):
-            lines = (self._folder / f"{process.name}.log").read_text(errors="replace").splitlines()
-            return next((line for line in reversed(lines) if line.strip()), "")
-        return ""
 
     def _wait(self, condition, timeout: float, problem: str, pause: float = 0.1) -> None:
         deadline = time.monotonic() + timeout
@@ -228,14 +250,16 @@ class Session(threading.Thread):
             self._check_processes()
             if time.monotonic() > deadline:
                 raise Failure(problem)
-            if self._halt.wait(pause):
-                raise Restart  # Die Hauptschleife erkennt den Stop.
+            if self._halt.wait(pause) or self.paused:
+                raise Restart  # Die Hauptschleife erkennt Stop und Anhalten.
 
     def _watch(self, progress, page, preview: Path, epoch: int) -> None:
         usage, sent, seen = Usage(), 0.0, page.state
-        healthy_since = time.monotonic()
+        healthy_since = whole_since = time.monotonic()
         while not self._halt.wait(2):
             self._check_processes()
+            if self.paused:
+                raise Restart
             if self.wanted_epoch > epoch:
                 self.event("info", "encoder", "Neustart mit gespeicherten Videoeinstellungen")
                 raise Restart
@@ -244,7 +268,11 @@ class Session(threading.Thread):
             page.poll()
             if page.age > PAGE_FROZEN_AFTER:
                 raise Failure("Die Videoansicht reagiert nicht mehr.")
-            if page.state != seen:
+            if page.state != "broken":
+                whole_since = time.monotonic()
+            elif time.monotonic() - whole_since > PAGE_BROKEN_AFTER:
+                raise Failure("Die Karte wird nicht mehr gezeichnet (WebGL ausgefallen).")
+            if page.state != seen and page.state in ("ready", "stale"):
                 seen = page.state
                 text = (
                     "Die Videoansicht erhält wieder Daten"
@@ -285,8 +313,8 @@ class Session(threading.Thread):
         if self._relay:
             self._relay.close()
             self._relay = None
-        lock = Path(f"/tmp/.X{self.display}-lock")  # noqa: S108
-        lock.unlink(missing_ok=True)
+        for rest in (f"/tmp/.X{self.display}-lock", f"/tmp/.X11-unix/X{self.display}"):  # noqa: S108
+            Path(rest).unlink(missing_ok=True)
 
     def _probe_recording(self) -> dict:
         time.sleep(2)  # Das Testziel schließt die Datei nach dem Verbindungsende.

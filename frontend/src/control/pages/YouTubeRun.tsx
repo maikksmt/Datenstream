@@ -48,6 +48,16 @@ export function YouTubeRun({
       <Facts
         items={[
           ['Kanal', state.channel ?? '–'],
+          [
+            'Übertragungs-ID',
+            state.broadcast_id ? (
+              <code key="id" className="cc-wrap">
+                {state.broadcast_id}
+              </code>
+            ) : (
+              'noch keine'
+            ),
+          ],
           ['Sichtbarkeit', PRIVACY[state.privacy ?? ''] ?? 'noch unbekannt'],
           ['Videoeingang', STREAM[state.stream_status ?? ''] ?? 'noch unbekannt'],
           ['Qualität laut YouTube', HEALTH[state.health ?? ''] ?? 'noch unbekannt'],
@@ -137,13 +147,16 @@ export function YouTubeTarget({
       <Field label="YouTube-Kanal">
         <select
           value={profile.target?.id ?? ''}
-          disabled={busy || !profile.allowed.configure}
+          disabled={busy || !profile.allowed.configure || !profile.allowed.broadcast}
           onChange={(event) => {
             const id = event.target.value
             void run(
               () => call('PATCH', `profiles/${profile.id}/`, { target_id: id ? Number(id) : null }),
               'Kanal gespeichert.',
-            ).then(onChange)
+            ).then(() => {
+              setUpcoming(null)
+              onChange()
+            })
           }}
         >
           <option value="">keiner</option>
@@ -168,12 +181,13 @@ export function YouTubeTarget({
                 const id = event.target.value || null
                 void run(async () => {
                   setUpcoming(await call('POST', path, { broadcast_id: id }))
-                }, 'Auswahl gespeichert.')
+                }, 'Auswahl gespeichert.').then(onChange)
               }}
             >
               <option value="">neue Sendung anlegen</option>
               {upcoming.results.map((item) => (
-                <option key={item.id} value={item.id}>
+                <option key={item.id} value={item.id} disabled={item.problem !== null}>
+                  {item.problem && 'nicht wählbar, startet automatisch: '}
                   {item.title} ({PRIVACY[item.privacy ?? ''] ?? '–'}, {at(item.scheduled_start)})
                 </option>
               ))}

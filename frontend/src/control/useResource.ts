@@ -27,12 +27,17 @@ export function useResource<T>(path: string | null, everyMs = 0): Resource<T> {
     if (path === null) return
     const controller = new AbortController()
     let timer = 0
+    let running = false
+    let loaded = false
     const load = async () => {
+      if (running) return
       if (!document.hidden) {
+        running = true
         const started = version.current
         try {
           const data = await call<T>('GET', path, undefined, controller.signal)
           // Eine Antwort von vor einer Änderung darf deren Ergebnis nicht überschreiben.
+          loaded = true
           if (version.current === started) {
             setState({ path, data, error: null, loadedAt: Date.now() })
           }
@@ -40,7 +45,6 @@ export function useResource<T>(path: string | null, everyMs = 0): Resource<T> {
           if (controller.signal.aborted) return
           if (error instanceof ControlError && error.status === 401) {
             expired()
-            return
           }
           const text = error instanceof Error ? error.message : 'Unbekannter Fehler'
           setState((old) => ({
@@ -49,6 +53,8 @@ export function useResource<T>(path: string | null, everyMs = 0): Resource<T> {
             error: text,
             loadedAt: old.path === path ? old.loadedAt : null,
           }))
+        } finally {
+          running = false
         }
       }
       if (everyMs > 0 && !controller.signal.aborted) timer = window.setTimeout(run, everyMs)
@@ -57,7 +63,8 @@ export function useResource<T>(path: string | null, everyMs = 0): Resource<T> {
       void load()
     }
     const wake = () => {
-      if (document.hidden || everyMs === 0) return
+      // Im Hintergrund geöffnet: Auch einmalige Abrufe holen den ersten Stand hier nach.
+      if (document.hidden || (everyMs === 0 && loaded)) return
       window.clearTimeout(timer)
       run()
     }

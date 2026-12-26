@@ -247,6 +247,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/control/profiles/{profile_id}/continue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Angehaltenen Encoder innerhalb derselben Sendung fortsetzen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_continue_encoder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/control/profiles/{profile_id}/duplicate/": {
         parameters: {
             query?: never;
@@ -349,6 +369,26 @@ export interface paths {
          * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
          */
         patch: operations["control_live"];
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encoder anhalten; die externe Sendung bleibt offen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_pause_encoder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/control/profiles/{profile_id}/preview/dashboard/": {
@@ -1033,6 +1073,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/control/youtube/connections/{connection_id}/public/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Öffentliche Sendungen eines Kanals freigeben oder sperren
+         * @description Gilt zusätzlich zur Sendesperre. Neu verbundene Kanäle sind gesperrt.
+         */
+        post: operations["control_youtube_public"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/control/youtube/connections/{connection_id}/writes/": {
         parameters: {
             query?: never;
@@ -1251,6 +1311,17 @@ export interface components {
         Authorization: {
             authorization_url: string;
         };
+        BroadcastPlan: {
+            channel: string | null;
+            test_provider: boolean;
+            /** @description verwendet eine bereits vorhandene Sendung */
+            existing: boolean;
+            title: string;
+            /** @description null bedeutet unbekannt */
+            privacy: string | null;
+            /** @description schaltet ohne weitere Rückfrage live */
+            goes_live: boolean;
+        };
         Broker: {
             reachable: boolean;
             queued: {
@@ -1355,6 +1426,7 @@ export interface components {
             status: components["schemas"]["ConnectionStatusEnum"];
             status_detail: string;
             writes_enabled: boolean;
+            public_enabled: boolean;
             live_access: components["schemas"]["LiveAccessEnum"];
             readonly live_detail: string;
             /** Format: date-time */
@@ -2001,6 +2073,8 @@ export interface components {
              *
              *     * `configured` - configured
              *     * `ready` - ready
+             *     * `paused` - paused
+             *     * `unconfirmed` - unconfirmed
              *     * `queued` - queued
              *     * `preparing` - preparing
              *     * `starting` - starting
@@ -2035,6 +2109,8 @@ export interface components {
         /**
          * @description * `configured` - configured
          *     * `ready` - ready
+         *     * `paused` - paused
+         *     * `unconfirmed` - unconfirmed
          *     * `queued` - queued
          *     * `preparing` - preparing
          *     * `starting` - starting
@@ -2048,7 +2124,7 @@ export interface components {
          *     * `disabled` - disabled
          * @enum {string}
          */
-        ProfileSummaryStatusEnum: "configured" | "ready" | "queued" | "preparing" | "starting" | "local_test" | "encoding" | "preview" | "live" | "stopping" | "failed" | "authorization_required" | "disabled";
+        ProfileSummaryStatusEnum: "configured" | "ready" | "paused" | "unconfirmed" | "queued" | "preparing" | "starting" | "local_test" | "encoding" | "preview" | "live" | "stopping" | "failed" | "authorization_required" | "disabled";
         /**
          * @description * `unverified` - unverified
          *     * `disturbed` - disturbed
@@ -2084,6 +2160,8 @@ export interface components {
         Readiness: {
             kind: components["schemas"]["RunKind"];
             startable: boolean;
+            /** @description Was der Start auf der Plattform täte; null bei lokalen Tests */
+            plan: components["schemas"]["BroadcastPlan"] | null;
             checks: components["schemas"]["Check"][];
         };
         Reference: {
@@ -2197,7 +2275,14 @@ export interface components {
             defaults_revision: number;
             runner: string | null;
             encoder_restarts: number;
+            encoder_paused: boolean;
             resumes: number;
+            /** @description 0 oder laufende Nummer der Ersatzübertragung */
+            replacement: number;
+            /** Format: date-time */
+            readonly replace_at: string | null;
+            /** Format: date-time */
+            readonly live_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -2230,7 +2315,14 @@ export interface components {
             defaults_revision: number;
             runner: string | null;
             encoder_restarts: number;
+            encoder_paused: boolean;
             resumes: number;
+            /** @description 0 oder laufende Nummer der Ersatzübertragung */
+            replacement: number;
+            /** Format: date-time */
+            readonly replace_at: string | null;
+            /** Format: date-time */
+            readonly live_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -2305,6 +2397,7 @@ export interface components {
             approved_by?: string | null;
             /** Format: date-time */
             readonly approved_at: string | null;
+            notice: string;
             upcoming: string[];
             history: components["schemas"]["Occurrence"][];
         };
@@ -2542,6 +2635,8 @@ export interface components {
             scheduled_start: string | null;
             privacy: string | null;
             life_cycle: string | null;
+            /** @description Grund, warum sie nicht wählbar ist */
+            problem: string | null;
         };
         UpcomingList: {
             /** @description bereits für den nächsten Start gewählt */
@@ -2974,6 +3069,31 @@ export interface operations {
             };
         };
     };
+    control_continue_encoder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
     control_profile_duplicate: {
         parameters: {
             query?: never;
@@ -3112,6 +3232,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_pause_encoder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
                 };
             };
         };
@@ -3992,6 +4137,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
+                };
+            };
+        };
+    };
+    control_youtube_public: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WritesRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

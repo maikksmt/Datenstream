@@ -62,6 +62,9 @@ export function SchedulesTab({ profile }: { profile: ProfileSummary }) {
                     ['Nächste Termine', item.upcoming.slice(0, 3).map(at).join(' · ') || 'keine'],
                   ]}
                 />
+                {item.notice && (
+                  <Notice tone="warn">{item.notice} Bitte prüfen und neu freigeben.</Notice>
+                )}
                 {item.history.length > 0 && (
                   <details>
                     <summary>Bisherige Termine</summary>
@@ -103,7 +106,7 @@ export function SchedulesTab({ profile }: { profile: ProfileSummary }) {
                     >
                       <p>
                         {item.kind === 'broadcast'
-                          ? 'Zu jedem Termin legt das System ohne weitere Rückfrage eine echte YouTube-Sendung mit den dann gespeicherten Angaben an und beendet sie wieder.'
+                          ? 'Zu jedem Termin legt das System ohne weitere Rückfrage eine echte YouTube-Sendung mit den jetzt gespeicherten Angaben an und beendet sie wieder. Ändern sich Kanal oder YouTube-Angaben, erlischt die Freigabe.'
                           : 'Zu jedem Termin startet und endet ein lokaler Test von selbst.'}
                       </p>
                     </ConfirmButton>

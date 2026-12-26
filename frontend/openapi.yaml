@@ -365,6 +365,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Configuration'
           description: ''
+  /api/control/profiles/{profile_id}/continue/:
+    post:
+      operationId: control_continue_encoder
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Angehaltenen Encoder innerhalb derselben Sendung fortsetzen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+          description: ''
   /api/control/profiles/{profile_id}/duplicate/:
     post:
       operationId: control_profile_duplicate
@@ -524,6 +553,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/pause/:
+    post:
+      operationId: control_pause_encoder
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Encoder anhalten; die externe Sendung bleibt offen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
           description: ''
   /api/control/profiles/{profile_id}/preview/dashboard/:
     get:
@@ -1450,6 +1508,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/YouTube'
           description: ''
+  /api/control/youtube/connections/{connection_id}/public/:
+    post:
+      operationId: control_youtube_public
+      description: Gilt zusätzlich zur Sendesperre. Neu verbundene Kanäle sind gesperrt.
+      summary: Öffentliche Sendungen eines Kanals freigeben oder sperren
+      parameters:
+      - in: path
+        name: connection_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WritesRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTube'
+          description: ''
   /api/control/youtube/connections/{connection_id}/writes/:
     post:
       operationId: control_youtube_writes
@@ -1894,6 +1980,33 @@ components:
           type: string
       required:
       - authorization_url
+    BroadcastPlan:
+      type: object
+      properties:
+        channel:
+          type: string
+          nullable: true
+        test_provider:
+          type: boolean
+        existing:
+          type: boolean
+          description: verwendet eine bereits vorhandene Sendung
+        title:
+          type: string
+        privacy:
+          type: string
+          nullable: true
+          description: null bedeutet unbekannt
+        goes_live:
+          type: boolean
+          description: schaltet ohne weitere Rückfrage live
+      required:
+      - channel
+      - existing
+      - goes_live
+      - privacy
+      - test_provider
+      - title
     Broker:
       type: object
       properties:
@@ -2154,6 +2267,8 @@ components:
           type: string
         writes_enabled:
           type: boolean
+        public_enabled:
+          type: boolean
         live_access:
           $ref: '#/components/schemas/LiveAccessEnum'
         live_detail:
@@ -2180,6 +2295,7 @@ components:
       - live_access
       - live_checked_at
       - live_detail
+      - public_enabled
       - status
       - status_detail
       - verified_at
@@ -3755,6 +3871,8 @@ components:
 
             * `configured` - configured
             * `ready` - ready
+            * `paused` - paused
+            * `unconfirmed` - unconfirmed
             * `queued` - queued
             * `preparing` - preparing
             * `starting` - starting
@@ -3842,6 +3960,8 @@ components:
       enum:
       - configured
       - ready
+      - paused
+      - unconfirmed
       - queued
       - preparing
       - starting
@@ -3857,6 +3977,8 @@ components:
       description: |-
         * `configured` - configured
         * `ready` - ready
+        * `paused` - paused
+        * `unconfirmed` - unconfirmed
         * `queued` - queued
         * `preparing` - preparing
         * `starting` - starting
@@ -3953,6 +4075,11 @@ components:
           $ref: '#/components/schemas/RunKind'
         startable:
           type: boolean
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/BroadcastPlan'
+          nullable: true
+          description: Was der Start auf der Plattform täte; null bei lokalen Tests
         checks:
           type: array
           items:
@@ -3960,6 +4087,7 @@ components:
       required:
       - checks
       - kind
+      - plan
       - startable
     Reference:
       type: object
@@ -4194,8 +4322,23 @@ components:
           nullable: true
         encoder_restarts:
           type: integer
+        encoder_paused:
+          type: boolean
         resumes:
           type: integer
+        replacement:
+          type: integer
+          description: 0 oder laufende Nummer der Ersatzübertragung
+        replace_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        live_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -4239,6 +4382,7 @@ components:
       - applied_revision
       - created_at
       - defaults_revision
+      - encoder_paused
       - encoder_restarts
       - end_reason
       - ended_at
@@ -4246,8 +4390,11 @@ components:
       - error
       - id
       - kind
+      - live_at
       - metrics
       - probe
+      - replace_at
+      - replacement
       - resumes
       - runner
       - start_revision
@@ -4286,8 +4433,23 @@ components:
           nullable: true
         encoder_restarts:
           type: integer
+        encoder_paused:
+          type: boolean
         resumes:
           type: integer
+        replacement:
+          type: integer
+          description: 0 oder laufende Nummer der Ersatzübertragung
+        replace_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        live_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -4342,6 +4504,7 @@ components:
       - config
       - created_at
       - defaults_revision
+      - encoder_paused
       - encoder_restarts
       - end_reason
       - ended_at
@@ -4350,9 +4513,12 @@ components:
       - events
       - id
       - kind
+      - live_at
       - metrics
       - probe
       - profile_id
+      - replace_at
+      - replacement
       - resumes
       - runner
       - start_revision
@@ -4467,6 +4633,8 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        notice:
+          type: string
         upcoming:
           type: array
           items:
@@ -4485,6 +4653,7 @@ components:
       - id
       - kind
       - name
+      - notice
       - start_time
       - upcoming
       - weekdays
@@ -5096,10 +5265,15 @@ components:
         life_cycle:
           type: string
           nullable: true
+        problem:
+          type: string
+          nullable: true
+          description: Grund, warum sie nicht wählbar ist
       required:
       - id
       - life_cycle
       - privacy
+      - problem
       - scheduled_start
       - title
     UpcomingList:

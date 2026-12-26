@@ -4,33 +4,35 @@ import contextlib
 import os
 import signal
 import subprocess
+import threading
 import time
+from collections import deque
 from pathlib import Path
 
 TICKS = os.sysconf("SC_CLK_TCK")
 SAFE_ENV = ("PATH", "LANG", "LC_ALL", "TZ")
+KEPT_LINES, LINE_LENGTH = 60, 400
 
 
 class Process:
     """Kindprozess mit eigener Sitzung, damit auch seine Nachfahren erfasst werden."""
 
-    def __init__(self, name: str, args: list[str], *, log: Path, env: dict, stdout=None):
+    def __init__(self, name: str, args: list[str], *, env: dict, stdout=None):
         self.name = name
-        self._log = log.open("wb")
+        # Begrenzt: Wochenlange Ausgaben dürfen weder Speicher noch /tmp füllen.
+        self._lines: deque[str] = deque(maxlen=KEPT_LINES)
         # Das Runner-Token gehört nicht in die Umgebung von Browser und Encoder.
         environment = {key: os.environ[key] for key in SAFE_ENV if key in os.environ} | env
-        try:
-            self._child = subprocess.Popen(  # noqa: S603 - feste Programme, geprüfte Werte
-                args,
-                stdin=subprocess.DEVNULL,
-                stdout=stdout or self._log,
-                stderr=self._log,
-                env=environment,
-                start_new_session=True,
-            )
-        except BaseException:
-            self._log.close()
-            raise
+        self._child = subprocess.Popen(  # noqa: S603 - feste Programme, geprüfte Werte
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=stdout or subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            env=environment,
+            start_new_session=True,
+        )
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
 
     @property
     def pid(self) -> int:
@@ -39,6 +41,23 @@ class Process:
     @property
     def stdout(self):
         return self._child.stdout
+
+    def _read(self) -> None:
+        with contextlib.suppress(OSError, ValueError):
+            # Begrenzte Stücke: Auch eine Ausgabe ohne Zeilenende bleibt klein.
+            while raw := self._child.stderr.readline(LINE_LENGTH):
+                if line := raw.decode(errors="replace").strip():
+                    self._lines.append(line)
+
+    @property
+    def last_line(self) -> str:
+        if self.exit_code() is not None:
+            self._reader.join(1)
+        return self._lines[-1] if self._lines else ""
+
+    def kill(self) -> None:
+        """Beendet die ganze Gruppe sofort; aus jedem Thread aufrufbar."""
+        self._signal(signal.SIGKILL)
 
     def exit_code(self) -> int | None:
         return self._child.poll()
@@ -58,7 +77,8 @@ class Process:
             self._child.wait(5)
         if self._child.stdout:
             self._child.stdout.close()
-        self._log.close()
+        self._reader.join(1)
+        self._child.stderr.close()
 
 
 def _sessions(sessions: set[int]):

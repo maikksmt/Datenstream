@@ -89,13 +89,16 @@ interface Props {
   pixelRatio: number
   onSelect?: (id: string) => void
   onHover?: (hover: Hover | null) => void
+  onState?: (state: MapState) => void
 }
+
+export type MapState = 'loading' | 'ready' | 'failed'
 
 const ORDER = { unknown: 0, normal: 1, disturbed: 2, low: 3, high: 4 } as const
 
 export function GermanyMap(props: Props) {
   const { data, minute, focus, bounds, interactive, paddingLeft, pixelRatio } = props
-  const { onSelect, onHover } = props
+  const { onSelect, onHover, onState } = props
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -105,6 +108,11 @@ export function GermanyMap(props: Props) {
   useEffect(() => {
     handlers.current = { onSelect, onHover }
   }, [onSelect, onHover])
+
+  const mapState: MapState = failed ? 'failed' : ready ? 'ready' : 'loading'
+  useEffect(() => {
+    onState?.(mapState)
+  }, [mapState, onState])
 
   useEffect(() => {
     if (!container.current || !supportsWebGl2()) return

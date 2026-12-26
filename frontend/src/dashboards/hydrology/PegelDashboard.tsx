@@ -6,7 +6,7 @@ import { useNow } from '../../hooks/useNow'
 import { usePolling } from '../../hooks/usePolling'
 import { StreamStage } from '../../layouts/StreamStage'
 import { formatLevel, formatMeasuredAt, formatTime } from '../../lib/format'
-import { type Bounds, GERMANY, GermanyMap, type Hover } from '../../maps/GermanyMap'
+import { type Bounds, GERMANY, GermanyMap, type Hover, type MapState } from '../../maps/GermanyMap'
 import { useRegions } from '../../maps/regions'
 import type { Health } from '../../stage/types'
 import { Controls } from './Controls'
@@ -102,7 +102,15 @@ export function Board({ stream, pixelRatio, options = PUBLIC, onHealth }: BoardP
   }, [])
   const hovered = hover && snapshot?.map.features.find((feature) => feature.id === hover.id)
 
-  const health = !snapshot ? 'loading' : failures >= OFFLINE_AFTER ? 'stale' : 'ready'
+  const [mapState, setMapState] = useState<MapState>('loading')
+  const health: Health =
+    mapState === 'failed'
+      ? 'broken'
+      : !snapshot || mapState === 'loading'
+        ? 'loading'
+        : failures >= OFFLINE_AFTER
+          ? 'stale'
+          : 'ready'
   useEffect(() => {
     onHealth?.(health)
   }, [health, onHealth])
@@ -153,6 +161,7 @@ export function Board({ stream, pixelRatio, options = PUBLIC, onHealth }: BoardP
               pixelRatio={pixelRatio}
               onSelect={select}
               onHover={setHover}
+              onState={setMapState}
             />
             {hover && hovered && (
               <div className="tooltip" style={{ left: hover.x, top: hover.y }}>

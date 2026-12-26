@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 # Die Videoansicht zählt im Seitentitel weiter, solange sie arbeitet.
-TITLE = re.compile(r"datenstream:(loading|ready|stale):(\d+)")
+TITLE = re.compile(r"datenstream:(loading|ready|stale|broken):(\d+)")
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -38,7 +38,7 @@ def browser_command(url: str, profile: Path, width: int, height: int) -> list[st
         "--disable-default-apps", "--disable-extensions", "--disable-translate",
         "--disable-features=Translate,MediaRouter,OptimizationHints",
         "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-        "--disable-backgrounding-occluded-windows", "--disable-dev-shm-usage",
+        "--disable-backgrounding-occluded-windows",
         "--disable-breakpad", "--disable-crash-reporter", "--password-store=basic",
         "--mute-audio", "--autoplay-policy=user-gesture-required",
         url,

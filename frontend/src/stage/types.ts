@@ -1,5 +1,8 @@
-/** Zustand der Darstellung: loading noch nie Daten, stale letzte Daten ohne Verbindung. */
-export type Health = 'loading' | 'ready' | 'stale'
+/**
+ * Zustand der Darstellung: loading noch nicht vollständig, stale letzte Daten ohne
+ * Verbindung, broken die Karte lässt sich nicht zeichnen.
+ */
+export type Health = 'loading' | 'ready' | 'stale' | 'broken'
 
 export interface StageState {
   component: string
