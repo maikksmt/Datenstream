@@ -76,7 +76,11 @@ export function LevelChart({ page, references, label, fontSize, pixelRatio }: Pr
         splitNumber: 4,
         name: page.unit,
         nameTextStyle: { ...text, align: 'right' },
-        axisLabel: { ...text, formatter: (value: number) => formatNumber(value, page.unit) },
+        axisLabel: {
+          ...text,
+          hideOverlap: true,
+          formatter: (value: number) => formatNumber(value, page.unit),
+        },
         splitLine: { lineStyle: { color: GRID, width: 1 } },
       },
       tooltip: {

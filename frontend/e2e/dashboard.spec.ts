@@ -44,6 +44,8 @@ async function expectNoClipping(page: Page) {
     for (const element of document.querySelectorAll(
       '.header, .header p, .panel, .panel h2, .panel p, .panel li, .panel strong, .legend, .footer, .footer p',
     )) {
+      // Bewusst mit „…“ gekürzter Text ist kein Layoutfehler.
+      if (getComputedStyle(element).textOverflow === 'ellipsis') continue
       const { scrollWidth, clientWidth, scrollHeight, clientHeight } = element
       if (clientWidth && (scrollWidth > clientWidth + 1 || scrollHeight > clientHeight + 2)) {
         found.push(`${element.className || element.tagName}: ${element.textContent.slice(0, 40)}`)

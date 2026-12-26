@@ -466,8 +466,31 @@ h1 {
   grid-template-columns: 1fr 1fr;
 }
 
+/* Feste Bühne: Lange Texte werden gekürzt, damit das Diagramm lesbar hoch bleibt. */
 .stream .chart-area {
   min-height: 0;
+  overflow: hidden;
+}
+
+.stream .chart-area .empty {
+  padding: 0;
+}
+
+.stream .facts li {
+  max-width: 100%;
+}
+
+.stream .focus h2,
+.stream .facts li > span,
+.stream .ranking > .note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stream .focus-value span {
+  white-space: nowrap;
 }
 
 .stream .legend {

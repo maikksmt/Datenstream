@@ -62,7 +62,7 @@ export function FocusPanel(props: Props) {
         </li>
         <li>
           <Marker kind={note ? 'disturbed' : level.reference_state} fresh={fresh} />
-          {note ?? REFERENCE_LABELS[level.reference_state]}
+          <span>{note ?? REFERENCE_LABELS[level.reference_state]}</span>
         </li>
         {freshness === 'stale' && <li className="warn-text">! Wert ist veraltet</li>}
         {references.length > 0 && (
