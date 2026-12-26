@@ -38,9 +38,17 @@ x-backend: &backend
   init: true
   networks: [data, egress]
 
+# Lebenszeichen aus config/celery.py; erkennt auch einen Dienst, der ständig neu startet.
+x-alive: &alive
+  test: ["CMD-SHELL", 'test "$$(find /tmp/celery-alive -mmin -3 2>/dev/null)"']
+  interval: 10s
+  timeout: 3s
+  retries: 3
+  start_period: 30s
+
 services:
   db:
-    image: postgis/postgis:17-3.7
+    image: postgis/postgis:17-3.7@sha256:c4c424f996dad4a871e94ec161c8cebe9721e7654d5cef36a3d2b0b94be5d30a
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-datenstream}
       POSTGRES_USER: ${POSTGRES_USER:-datenstream}
@@ -56,7 +64,7 @@ services:
       start_period: 20s
 
   redis:
-    image: redis:8.12.2-alpine
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     # Nur Broker/Cache: Verlust ist unkritisch, deshalb keine Persistenz.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     networks: [data]
@@ -93,6 +101,7 @@ services:
   worker:
     <<: *backend
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=3"]
+    healthcheck: *alive
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -101,6 +110,7 @@ services:
   beat:
     <<: *backend
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    healthcheck: *alive
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}

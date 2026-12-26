@@ -150,6 +150,7 @@ dependencies = [
     { name = "drf-spectacular", extra = ["sidecar"] },
     { name = "gunicorn" },
     { name = "httpx" },
+    { name = "packaging" },
     { name = "psycopg", extra = ["binary"] },
     { name = "redis" },
 ]
@@ -169,6 +170,7 @@ requires-dist = [
     { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.30.0,<0.31" },
     { name = "gunicorn", specifier = ">=27.0.1,<28" },
     { name = "httpx", specifier = ">=0.29.0,<0.30" },
+    { name = "packaging", specifier = ">=26.4" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11,<3.4" },
     { name = "redis", specifier = ">=8.2.1,<9" },
 ]

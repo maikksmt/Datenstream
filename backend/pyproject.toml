@@ -10,6 +10,8 @@ dependencies = [
     "drf-spectacular[sidecar]>=0.30.0,<0.31",
     "gunicorn>=27.0.1,<28",
     "httpx>=0.29.0,<0.30",
+    # Von kombu (Redis-Transport) importiert, dort aber nicht als Abhängigkeit deklariert.
+    "packaging>=26.4",
     "psycopg[binary]>=3.3.11,<3.4",
     "redis>=8.2.1,<9",
 ]
