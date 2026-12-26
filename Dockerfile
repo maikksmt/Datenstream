@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Ziele: backend-dev, backend (Produktion), frontend-dev, proxy (Caddy mit Frontend und Static)
 
-FROM python:3.13.18-slim-trixie AS python-base
+FROM python:3.15.2-slim-trixie AS python-base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 # GeoDjango benötigt GEOS, GDAL und PROJ als Systembibliotheken.
