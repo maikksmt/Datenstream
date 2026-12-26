@@ -1,10 +1,12 @@
 [project]
 name = "datenstream-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "Datenstream: modulare Datenplattform, erstes Modul PEGELONLINE"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "celery>=5.7.0,<5.8",
+    # Verschlüsselung gespeicherter OAuth-Token und Streamschlüssel
+    "cryptography>=51.0.1,<52",
     "django>=5.2.20,<5.3",
     "djangorestframework>=3.18.3,<3.19",
     "drf-spectacular[sidecar]>=0.30.0,<0.31",
@@ -38,6 +40,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106"]
 "tests/**" = ["S101", "S105", "S106"]
+"config/settings/test.py" = ["S105"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"

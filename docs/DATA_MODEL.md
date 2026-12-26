@@ -19,6 +19,16 @@ Status: umgesetzt, siehe `backend/apps/*/models.py` und Migrationen. Fachliche F
 | SourceThrottle | nächster erlaubter Abruf und Pause je Quelle, über alle Prozesse hinweg |
 | HttpValidator | ETag/Last-Modified für bedingte Abrufe |
 | Heartbeat | letztes Lebenszeichen von Beat und Worker |
+| HourlyAggregate, DailyAggregate, CondensedDay | verdichtete Werte und Prüfstand je Reihe und Tag |
+| StreamProfile, ConfigurationRevision | Streamprofil und jede gespeicherte Fassung seiner Einstellungen |
+| StreamingTarget, Runner | Ausgabeziel; gemeldeter Runner mit Kapazität und Lebenszeichen |
+| StreamRun | Sendesitzung; höchstens eine aktive je Profil (Constraint), Lease des Runners |
+| StreamOperation | Steuerauftrag; derselbe Schlüssel wirkt höchstens einmal |
+| StreamEvent, StreamSchedule, ScheduleOccurrence | Sitzungsprotokoll, Zeitplan, einzelner Termin |
+| YouTubeConnection, YouTubeStream, YouTubeBroadcast | Kanal mit verschlüsselten Token, wiederverwendeter liveStream, liveBroadcast je Sitzung |
+| RetentionPolicy, RetentionRun | Fristen mit Freigabe; Probelauf, Verdichtung, Löschung |
+| BackupRun, Alert | Sicherung mit Nachweis je Schritt; Störung mit Stufe und Meldestand |
+| AuditEvent, MetricSample | Änderungsprotokoll, Betriebsproben |
 
 ## Identität und Constraints
 
@@ -61,15 +71,14 @@ inland/tidal/unknown, Quelle der Zuordnung und Änderungszeit; nicht aus dem Nam
 ## Lebenszyklus und Volumen
 
 Keine physische Stationslöschung allein wegen eines fehlgeschlagenen Abrufs.
-Messreihenhistorie zunächst ohne automatische Löschung. Retention nur als explizite,
-vorab gesicherte Betriebsentscheidung. Beispielszenario: 1.000 Reihen * 96
+Messreihen werden nur nach ausdrücklicher Freigabe gelöscht, siehe [RETENTION.md](RETENTION.md). Beispielszenario: 1.000 Reihen * 96
 Viertelstundenwerte * 365 Tage = 35.040.000 Messpunkte/Jahr; keine Aussage über
 tatsächlich vorhandene PEGELONLINE-Reihen.
 
 **Gemessen am 2026-12-26:** 226 der 739 Reihen liefern minütlich. Daraus ergeben sich rund
 370.000 Werte je Tag (etwa 135 Millionen im Jahr) und bei rund 190 Byte je Wert samt Index
-etwa 70 MB je Tag oder 25 GB im Jahr. Vor dem Dauerbetrieb ist eine Entscheidung zur
-Aufbewahrung nötig; die Anwendung löscht nichts von selbst. Queryplan und Speichernutzung messen.
+etwa 70 MB je Tag oder 25 GB im Jahr. Ohne freigegebene Fristen
+löscht die Anwendung nichts von selbst. Queryplan und Speichernutzung messen.
 Partitionierung/TimescaleDB erst per ADR bei belegtem Bedarf.
 
 API-Aggregationen enthalten Anzahl und zeitliche Abdeckung; Lücken nicht durch

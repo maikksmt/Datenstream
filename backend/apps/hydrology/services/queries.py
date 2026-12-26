@@ -1,12 +1,13 @@
 """Lesezugriffe auf Messreihen."""
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import connection
+from django.db.models import Exists, Max, OuterRef
 
-from ..models import Measurement, TimeSeries
+from ..models import CondensedDay, DailyAggregate, HourlyAggregate, Measurement, TimeSeries
 
 _BUCKETS = """
 SELECT b.start,
@@ -26,6 +27,10 @@ CROSS JOIN LATERAL (
                 ELSE date_trunc('hour', m.measured_at, %(zone)s) + interval '1 hour' END AS finish
 ) AS b
 WHERE m.time_series_id = %(series)s AND m.measured_at >= %(start)s AND m.measured_at <= %(end)s
+  -- Gelöschte Tage kommen vollständig aus den gespeicherten Aggregaten.
+  AND NOT EXISTS (SELECT 1 FROM hydrology_condensedday c
+                  WHERE c.deletion_started_at IS NOT NULL
+                    AND m.measured_at >= c.start AND m.measured_at < c."end")
 GROUP BY b.start, b.finish
 ORDER BY b.start
 """
@@ -68,6 +73,55 @@ def buckets(series: TimeSeries, start: datetime, end: datetime, resolution: str)
             "last": row[5],
             "count": row[6],
             "expected": max(math.ceil(row[7] / interval), row[6]) if interval else None,
+            "condensed": False,
         }
         for row in rows
     ]
+
+
+def condensed_before(start: datetime, end: datetime) -> datetime | None:
+    """Ende des jüngsten bewusst verdichteten Tages im Zeitraum. Keine Quellenlücke."""
+    return CondensedDay.objects.filter(
+        deletion_started_at__isnull=False, start__lt=end, end__gt=start
+    ).aggregate(end=Max("end"))["end"]
+
+
+def _stored(series: TimeSeries, start: datetime, end: datetime, resolution: str) -> list[dict]:
+    """Aggregate gelöschter Tage; nur Gruppen, die ganz im Zeitraum liegen."""
+    days = CondensedDay.objects.filter(
+        deletion_started_at__isnull=False, start__lt=end, end__gt=start
+    )
+    if resolution == "day":
+        rows = DailyAggregate.objects.filter(
+            time_series=series, day__in=days.values("day"), start__gte=start, end__lte=end
+        )
+    else:
+        covered = days.filter(start__lte=OuterRef("start"), end__gt=OuterRef("start"))
+        rows = HourlyAggregate.objects.filter(
+            Exists(covered),
+            time_series=series,
+            start__gte=start,
+            start__lte=end - timedelta(hours=1),
+        )
+    return [
+        {
+            "start": row.start,
+            "min": row.minimum,
+            "max": row.maximum,
+            "mean": row.total / row.count,
+            "first": row.first_value,
+            "last": row.last_value,
+            "count": row.count,
+            "expected": None if row.expected is None else max(row.expected, row.count),
+            "condensed": True,
+        }
+        for row in rows.order_by("start")
+    ]
+
+
+def buckets_with_condensed(
+    series: TimeSeries, start: datetime, end: datetime, resolution: str
+) -> list[dict]:
+    """Verdichtete ältere und frisch berechnete jüngere Gruppen in einer Reihe."""
+    rows = _stored(series, start, end, resolution) + buckets(series, start, end, resolution)
+    return sorted(rows, key=lambda row: row["start"])

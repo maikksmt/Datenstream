@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   const response = await fetch(path, {
     headers: { Accept: 'application/json' },
@@ -30,14 +30,25 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T
 }
 
+/** Herkunft eines Anzeigestands: öffentliche Ansicht, laufende Sitzung oder Profilvorschau. */
+export interface SnapshotSource {
+  dashboard: string
+  features: string
+}
+
+export const PUBLIC_SOURCE: SnapshotSource = {
+  dashboard: `${BASE}/hydrology/dashboard/`,
+  features: `${BASE}/hydrology/stations.geojson`,
+}
+
 /** Kennzahlen und Karte gehören zum selben Snapshot und werden nur gemeinsam übernommen. */
-export async function fetchSnapshot(signal?: AbortSignal): Promise<Snapshot> {
-  const dashboard = await get<Dashboard>(`${BASE}/hydrology/dashboard/`, signal)
+export async function fetchSnapshot(
+  signal?: AbortSignal,
+  source: SnapshotSource = PUBLIC_SOURCE,
+): Promise<Snapshot> {
+  const dashboard = await get<Dashboard>(source.dashboard, signal)
   const query = new URLSearchParams({ snapshot: dashboard.snapshot_id })
-  const map = await get<FeatureCollection>(
-    `${BASE}/hydrology/stations.geojson?${query.toString()}`,
-    signal,
-  )
+  const map = await get<FeatureCollection>(`${source.features}?${query.toString()}`, signal)
   return { dashboard, map }
 }
 

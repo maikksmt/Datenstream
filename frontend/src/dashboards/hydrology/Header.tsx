@@ -1,5 +1,5 @@
 import type { Dashboard } from '../../api/types'
-import { formatClock, formatCount, formatDay, formatTime } from '../../lib/format'
+import { formatClock, formatCount, formatDay, formatTime, zoneNote } from '../../lib/format'
 
 export interface Notice {
   tone: 'ok' | 'info' | 'warn'
@@ -63,24 +63,29 @@ export function noticeFor(
 }
 
 interface Props {
+  title: string
+  subtitle: string
   now: number
   demo: boolean
   notice: Notice
 }
 
-export function Header({ now, demo, notice }: Props) {
+export function Header({ title, subtitle, now, demo, notice }: Props) {
   return (
     <header className="header">
       <div className="titles">
-        <h1>Pegelmonitor</h1>
-        <p>Wasserstände an Bundeswasserstraßen</p>
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
       </div>
       {demo && <p className="demo-badge">DEMO: fiktive Daten, keine Messwerte</p>}
       <p className={`pill ${notice.tone}`} role="status">
         <span aria-hidden>{notice.symbol}</span> {notice.short}
       </p>
       <div className="clock">
-        <time>{formatClock(now)}</time>
+        <time>
+          {formatClock(now)}
+          {zoneNote() === 'UTC' && ' UTC'}
+        </time>
         <span>{formatDay(now)}</span>
       </div>
     </header>

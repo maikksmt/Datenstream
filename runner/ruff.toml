@@ -1,0 +1,6 @@
+# Dieselben Regeln wie im Backend; der Runner nutzt ausschließlich die Standardbibliothek.
+extend = "../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+# Tests starten feste Programme und kennen Testschlüssel.
+"tests/**" = ["S", "SLF"]

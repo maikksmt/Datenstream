@@ -1,12 +1,16 @@
 # Software-, Daten- und Assetlizenzen
 
-## Softwareentscheidung offen
+## Software: Apache License 2.0
 
-Das Repository enthält absichtlich keine pauschale `LICENSE`, solange der Inhaber
-keine Softwarelizenz gewählt hat. Ein öffentliches Repository ist nicht automatisch
-unter MIT/Apache/GPL freigegeben. Keine vorhandene Lizenz ersetzen und keine
-Drittanbietertexte als eigene ausgeben. Vor externer Distribution/Beiträgen eine
-passende Lizenzentscheidung treffen.
+Der Inhaber hat die Auswahl am 26. Dezember 2026 beauftragt. Der Anwendungscode steht unter
+der [Apache License 2.0](../LICENSE), der Urhebervermerk in [NOTICE](../NOTICE). Gründe: Sie
+erlaubt Nutzung, Änderung und Betrieb, verlangt die Beibehaltung der Hinweise, enthält eine
+Patentlizenz und einen Haftungsausschluss und passt zu allen direkt eingebundenen
+Bibliotheken. Wer abgeleitete Dienste zur Offenlegung verpflichten möchte, bräuchte
+stattdessen die AGPL-3.0; ein solcher Wechsel gilt nur für künftige Fassungen.
+
+FFmpeg, Chromium, Redis und MediaMTX laufen als eigenständige Programme in Containern und
+behalten ihre eigenen Lizenzen. Sie werden durch diese Entscheidung nicht umlizenziert.
 
 ## Daten getrennt behandeln
 

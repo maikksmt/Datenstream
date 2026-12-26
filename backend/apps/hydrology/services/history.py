@@ -13,6 +13,7 @@ from apps.datasources.adapters.contracts import SourceError, SourceRateLimited, 
 from apps.datasources.models import DataSource, ImportRun
 from apps.datasources.services import locks, runs
 from apps.datasources.services.runs import RunRecorder
+from apps.streams.models import ConfigurationRevision
 
 from ..models import HistoryGap, TimeSeries
 from . import cache
@@ -61,10 +62,14 @@ def due_series(source: DataSource, now: datetime) -> QuerySet[TimeSeries]:
 
 
 def prioritized(queryset: QuerySet[TimeSeries], limit: int | None) -> list[TimeSeries]:
-    """Fokusstationen zuerst, danach nie bzw. am längsten nicht geprüfte Reihen."""
+    """Fokusstationen aller Ansichten zuerst, danach am längsten nicht geprüfte Reihen."""
     focus = set()
     for ids in DashboardConfiguration.objects.values_list("focus_external_ids", flat=True):
         focus.update(ids)
+    for ids in ConfigurationRevision.objects.filter(
+        number=F("profile__revision"), profile__archived_at__isnull=True
+    ).values_list("overrides__module__focus_ids", flat=True):
+        focus.update(ids or [])
     rows = list(
         queryset.select_related("station").order_by(
             F("history_checked_at").asc(nulls_first=True), "id"

@@ -2,14 +2,23 @@
 
 ## Aktueller Stand
 
-- Das MVP (M1 bis M7) ist auf dem Branch `claude/project-thread-oc30up` umgesetzt,
-  ausgehend von `main` `a65233a`, und wartet als Pull Request auf die Entscheidung des Inhabers.
-- Produktionsdeployment und YouTube-Stream: nicht beauftragt und nicht ausgeführt.
+- MVP (M1 bis M7) ist in `main`.
+- Der Ausbau (M8 bis M12) liegt auf `claude/project-thread-5l292y` und wartet als Pull Request auf
+  die Entscheidung des Inhabers. Aufträge: [04](../prompts/04-control-center.md),
+  [05](../prompts/05-oracle-betrieb.md).
+- **Nicht geschehen:** Deployment auf der Oracle-Instanz, Übertragung zu YouTube (auch privat),
+  24-Stunden-Lauf. Nachweise je Punkt: [ACCEPTANCE.md](ACCEPTANCE.md).
 
-## Nächster konkreter Schritt
+## Nächster konkreter Schritt (M13)
 
-Pull Request prüfen und mergen. Danach lokal `make bootstrap` ausführen und einen
-24-Stunden-Probelauf starten (Vorgehen in [TESTING.md](TESTING.md)).
+1. Entschieden: Datenstream läuft auf der vorhandenen, auf 2 OCPU/12 GB vergrößerten Instanz
+   neben fremden Anwendungen, die **nicht** beeinflusst werden dürfen. Einrichtung nur nach
+   [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md); die sudo-Schritte führt der Inhaber aus.
+2. Pull Request mergen lassen (nur durch den Inhaber), dann nach
+   [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md) installieren; vorhandene Daten vorher sichern.
+3. Auf dem Server `run_backups --once --verify`, einen lokalen Teststream mit 1080p30 und 720p30
+   messen, Profil festlegen, Neustart des Rechners prüfen.
+4. Nach ausdrücklicher Freigabe: privater YouTube-Test, danach `scripts/soak_test.py start --hours 24`.
 
 ## Meilensteine
 
@@ -23,6 +32,12 @@ Pull Request prüfen und mergen. Danach lokal `make bootstrap` ausführen und ei
 | M5 | Dashboard und Streamansicht | 25 Unit-, 14 Browsertests, Screenshots gesichtet | Aufnahme in OBS |
 | M6 | Produktions-Compose, Caddy, Backup/Restore | Stack auf localhost, Ausfälle, Restore | Ubuntu-Server, echtes Zertifikat |
 | M7 | CI, Dokumentation, unabhängiges Review | alle Befunde bearbeitet | 24-Stunden-Lauf |
+| M8 | Lizenz, Abhängigkeiten, Profile und versionierte Konfiguration | Tests | – |
+| M9 | Control Center mit drei Rollen, Desktop und iPhone | Browsertests, Screenshots gesichtet | echtes iPhone |
+| M10 | Runner, Encoder, Testziel, parallele Streams | Aufnahmen, Störungstests, CI auf ARM64 | Zielserver |
+| M11 | YouTube: OAuth, Sendungen, Zeitpläne, Dauerbetrieb | Simulator | echte Schnittstelle |
+| M12 | Aufbewahrung, Sicherung, Meldungen, Deployment | Produktions-Stack, Restore-Probe, Rückfall | externes Ziel, echte Zustellung |
+| M13 | Betrieb auf der Oracle-Instanz | – | vollständig offen |
 
 Den CI-Stand zeigen die Checks des Pull Requests.
 
@@ -98,7 +113,35 @@ nächster eng begrenzter Schritt. Niemals eine Planung als erledigt markieren.
 - **Nicht geprüft:** Ubuntu-Server, öffentliches Zertifikat, OBS/YouTube, 24-Stunden-Lauf,
   Apple Silicon, Firefox und Safari, mehrere gleichzeitige Nutzer, große Restores.
 
+### 2026-12-26 — Ausbau zur Betriebsplattform, M8 bis M12
+
+- Branch: `claude/project-thread-5l292y`, ausgehend von `main` `5dbeaeb`.
+- Umgesetzt: `backend/apps/{streams,youtube,retention,operations,control}`, `runner/`,
+  `frontend/src/{control,stage}`, Produktions-Compose, `scripts/{deploy,deploy_ssh}.sh`,
+  `scripts/{soak_test,stream_smoke}.py`, Workflows für CI, Deployment und Erreichbarkeit.
+- Abschließende Prüfungen:
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| pytest gegen PostgreSQL 17/PostGIS 3.7 | 388 bestanden, 1 Live-Test abgewählt |
+| Ruff, Format, `makemigrations --check` | ohne Befund |
+| Runner- und Skripttests | 32 und 11 bestanden |
+| Typen, ESLint, Prettier, Vitest | 35 Tests bestanden |
+| Playwright in CI gegen die Demo mit echtem Runner | 19 bestanden |
+| Produktions-Stack in CI auf x86-64 und ARM64, mit externer Kopie und Restore-Probe | bestanden |
+| Zwei Streams 1080p30 in CI auf x86-64 und ARM64 | 30,0 Bilder/s, Aufnahmen geprüft |
+| Kit-Validator und Kit-Tests | 70 Dateien, 20 Tests bestanden |
+
+- Unabhängige Reviews (nur lesend) zu Steuerung, YouTube, Runner, Oberfläche und Betrieb; Befunde
+  mit Tests behoben. Schwerste Funde im Betrieb: Eine volle Platte hätte beim Deployment `.env`
+  zerstören können; ein nicht erreichbares Sicherungsziel hätte den Datenträger gefüllt.
+- Beim Erproben gefunden: Der Rückfall baute den vorigen Stand zunächst aus den neuen Dateien.
+- **Nicht geprüft:** alles mit „nein“ oder „offen“ in [ACCEPTANCE.md](ACCEPTANCE.md); außerdem
+  Safari und ein echtes iPhone, Object Storage, echte Push- und E-Mail-Zustellung, die
+  GitHub-Workflows `deploy.yml` und `monitor.yml` im echten Lauf.
+
 ## Offene Entscheidungen des Inhabers
 
-- **Aufbewahrung:** Ohne Begrenzung wächst die Datenbank um geschätzt 25 GB im Jahr.
-- Softwarelizenz, Domain und Server, externes Backupziel, Zugang für einen späteren Stream.
+- Merge des Pull Requests; Domain; externes Sicherungsziel; Benachrichtigungsweg.
+- Freigabe der Löschfristen nach einem Probelauf im Control Center.
+- Freigabe des ersten privaten YouTube-Tests und gesondert des ersten öffentlichen Starts.

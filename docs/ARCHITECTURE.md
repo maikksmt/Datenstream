@@ -14,7 +14,7 @@ PEGELONLINE -> HTTP-Adapter -> validierte DTOs -> Importservices -> PostgreSQL/P
                                                      |
                                       React + MapLibre + ECharts
                                                      |
-                                      Browser/OBS (separater Prozess)
+                                      Runner (eigener Container) -> YouTube
 ```
 
 Celery Beat plant, Worker führen aus. Externe HTTP-Anfragen erfolgen **außerhalb**
@@ -30,14 +30,22 @@ backend/
   apps/datasources/    # DataSource, ImportRun, Adapter-Verträge
     adapters/pegelonline/
   apps/hydrology/      # Station, TimeSeries, Measurement, Fachservices, API
-  apps/dashboards/     # Dashboard-Katalog und Konfiguration, keine Fremdimporte
+  apps/dashboards/     # Dashboard-Katalog und Module, keine Fremdimporte
+  apps/streams/        # Profile, Sitzungen, Aufträge, Zeitpläne, Runner-Schnittstelle
+  apps/youtube/        # OAuth, API-Adapter, Abgleich, Kontingent, Simulator
+  apps/retention/      # Fristen, Probelauf, Verdichtung, Löschung
+  apps/operations/     # Störungen, Benachrichtigungen, Sicherungen
+  apps/control/        # Rollen, Anmeldung, Protokoll und API des Control Centers
 frontend/src/
   api/                 # API-Client und generierte Typen
   components/          # geteilte visuelle Primitive
   dashboards/hydrology/
+  control/             # Control Center
+  stage/               # Videoansicht für Runner und Vorschau
   maps/
   charts/
   layouts/
+runner/                # Browser- und Encoder-Steuerung, nur Standardbibliothek
 infrastructure/        # Caddyfile und Vorlage für die Produktionsumgebung
 ```
 
@@ -67,14 +75,19 @@ von Python-Code aus der Datenbank. Ein statischer Dashboard-Katalog genügt.
 3. Eigene Fach-App `apps/air_quality/` mit Modellen, Services, Tasks und `api/`.
    `apps/hydrology` wird weder importiert noch erweitert.
 4. App in `INSTALLED_APPS`, Routen in `config/urls.py`, Jobs in `CELERY_BEAT_SCHEDULE` eintragen.
-5. Dashboard unter `frontend/src/dashboards/<thema>/` anlegen, in `DASHBOARDS` in
+5. Damit das Thema streambar wird: ein `module.py` nach dem Muster von `apps/hydrology/module.py`
+   (Anzeigeoptionen, Startbereitschaft, Daten für die Videoansicht) und Eintrag in
+   `apps/dashboards/modules.py`. Profile, Steuerung und Runner bleiben unverändert.
+6. Dashboard unter `frontend/src/dashboards/<thema>/` anlegen, in `DASHBOARDS` in
    `frontend/src/App.tsx` registrieren und als `DashboardConfiguration` aktivieren.
-6. Adapter-Tests mit synthetischen Antworten nach dem Muster `backend/tests/test_adapter.py`.
+7. Adapter-Tests mit synthetischen Antworten nach dem Muster `backend/tests/test_adapter.py`.
 
 ## Laufzeit und Grenzen
 
-Ein API-Prozess, Worker, genau ein Beat, PostgreSQL, Redis und Reverse Proxy auf
-einem Host. PostgreSQL hält dauerhafte Fakten; Cacheverlust darf keinen
+Webdienst, Import-Worker, Steuerungs-Worker, genau ein Beat, Runner, Sicherungsdienst,
+PostgreSQL, Redis und Reverse Proxy auf einem Host. Netze sind getrennt: Der Proxy erreicht
+nur den Webdienst, der Runner weder Datenbank noch Redis. Entscheidungen zum Streaming:
+[ADR 0004](decisions/0004-streaming-and-operations.md). PostgreSQL hält dauerhafte Fakten; Cacheverlust darf keinen
 Messwertverlust bedeuten. Idempotente Jobs und planmäßige Reconciliation reparieren
 auch verlorene Queue-Aufträge. Keine genau-einmal-Verarbeitungsbehauptung.
 

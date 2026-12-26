@@ -1,25 +1,47 @@
-# Einziger öffentlicher Einstieg. PUBLIC_HOST und TLS_EMAIL kommen aus der Umgebung.
+# Einstieg für alle Zugriffe. SITE_ADDRESS und TLS_EMAIL kommen aus der Umgebung.
 {
 	email {$TLS_EMAIL}
+	servers {
+		# Nur hinter einem vorhandenen Webserver gesetzt, siehe compose.shared.yaml.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
 }
 
-{$PUBLIC_HOST} {
+{$SITE_ADDRESS} {
+	# E-Mail für Let's Encrypt oder eigene Dateien für Zertifikat und Schlüssel.
+	tls {$TLS_ARGS}
 	encode zstd gzip
+
+	# Nur die Vorschau darf eingebettet werden, und nur vom eigenen Control Center.
+	@framed path /stage/preview/*
+	@unframed not path /stage/preview/*
+	vars @framed framing "'self'"
+	vars @unframed framing "'none'"
+	header @framed X-Frame-Options SAMEORIGIN
+	header @unframed X-Frame-Options DENY
 
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
-		X-Frame-Options DENY
 		Permissions-Policy "camera=(), geolocation=(), microphone=()"
 		# Karte und Diagramm setzen Inline-Styles; Skripte und Worker nur vom eigenen Server.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors {vars.framing}"
 		-Server
 	}
 
-	# Pfade bleiben unverändert. Caddy setzt X-Forwarded-For/-Proto selbst neu.
+	# Interne Schnittstellen für Runner und Videoansicht sind von außen nicht erreichbar.
+	@internal path /internal /internal/* /stage-api /stage-api/*
+	handle @internal {
+		respond 404
+	}
+
+	# Pfade bleiben unverändert. Angaben des Aufrufers in X-Forwarded-* gelten nur, wenn sie
+	# vom vertrauten Webserver kommen; Django erhält genau eine Adresse.
 	@backend path /api/* /admin /admin/* /health/*
 	handle @backend {
-		reverse_proxy web:8000
+		reverse_proxy web:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle_path /static/* {

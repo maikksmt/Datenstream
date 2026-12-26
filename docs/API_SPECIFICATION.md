@@ -30,6 +30,25 @@ ein Wert als veraltet gilt; so altert die Anzeige auch ohne Verbindung.
 `/api/docs/` ist auch in Produktion erreichbar, weil die API nur öffentliche Lesedaten
 enthält. Wer das nicht möchte, sperrt den Pfad in `infrastructure/Caddyfile`.
 
+## Control Center: `/api/control/`
+
+Eigene Schnittstelle nur für angemeldete Konten mit Rolle; Teil desselben Schemas. Anmeldung per
+Sitzung, jeder schreibende Aufruf mit CSRF-Token. Antworten sind nie zwischenspeicherbar.
+Heikle Aktionen (öffentlich senden, Löschung freigeben, Kanal verbinden) verlangen zusätzlich
+eine frische Passwortbestätigung. Startaufträge tragen einen Schlüssel: Wiederholungen
+erzeugen keinen zweiten Encoder. Abgelehnte Aktionen ergeben 409 mit Begründung in `detail`.
+
+| Bereich | Routen |
+| --- | --- |
+| Konto | `session/`, `login/`, `logout/`, `confirm/` |
+| Übersicht, System | `overview/`, `setup/`, `system/`, `system/backup/`, `system/notify-test/`, `system/parallel/`, `audit/` |
+| Profile | `profiles/…` mit `configuration/`, `revisions/`, `schedules/`, `readiness/`, `preview/…` |
+| Steuerung | `profiles/{id}/start/`, `pause/`, `continue/`, `restart/`, `go-live/`, `stop/`; `emergency-stop/` |
+| Daten | `sources/…`, `retention/…` |
+| YouTube | `youtube/…` |
+
+`/internal/…` ist die Schnittstelle des Runners mit eigenem Token. Der Proxy leitet sie nicht weiter.
+
 ## Zeit-, Zahlen- und Fehlerformate
 
 ISO-8601-UTC-Zeitstempel mit `Z`; Anzeigeumrechnung im Frontend. Fachwerte als

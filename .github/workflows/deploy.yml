@@ -1,0 +1,52 @@
+name: Deploy
+
+# Rollt einen geprüften Stand von main aus. Startet nur nach erfolgreichem „Application“-Lauf
+# eines Pushs auf main oder von Hand auf main, und erst nach Freigabe der Umgebung
+# „production“. Pull Requests und Forks erreichen weder diesen Ablauf noch seine Secrets.
+# Einrichtung: docs/DEPLOYMENT_UBUNTU.md. Ohne DEPLOY_ENABLED=true geschieht nichts.
+on:
+  workflow_run:
+    workflows: [Application]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.id == github.repository_id))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    steps:
+      # Kein Checkout: Dieser Job führt keinen Code aus dem Repository aus. Der Server
+      # prüft selbst noch einmal, dass der Commit zu main gehört.
+      - name: Deploy over SSH
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          # Fehlermeldungen von ssh nennen nur den Host; auch der bleibt aus dem Protokoll.
+          echo "::add-mask::${TARGET#*@}"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          trap 'rm -rf "$RUNNER_TEMP/ssh"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          ssh -T -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "$TARGET" "deploy $COMMIT"

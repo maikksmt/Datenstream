@@ -3,7 +3,8 @@
 # Vorlage für .env: infrastructure/production.env.example
 x-service: &service
   restart: unless-stopped
-  security_opt: ["no-new-privileges:true"]
+  # Ersetzt die Angabe der Basisdatei; doppelte Einträge lehnt Compose ab.
+  security_opt: !override ["no-new-privileges:true"]
   logging: &logging
     driver: json-file
     options: {max-size: 10m, max-file: "5"}
@@ -18,14 +19,19 @@ x-backend: &backend
   tmpfs: [/tmp]
   cap_drop: [ALL]
   environment: &environment
+    BACKUP_ENABLED: "true"
     DJANGO_SETTINGS_MODULE: config.settings.production
     # localhost wird nur für den internen Healthcheck benötigt.
     DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen},localhost
-    DJANGO_CSRF_TRUSTED_ORIGINS: https://${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
+    # PUBLIC_URL nur bei abweichendem Port, siehe compose.tunnel.yaml.
+    DJANGO_CSRF_TRUSTED_ORIGINS: ${PUBLIC_URL:-https://${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}}
     SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-3600}
     SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-false}
     GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
     GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    # Nur der echte Anbieter; der Testprovider wird beim Start abgelehnt.
+    YOUTUBE_PROVIDER: google
+    CONTROL_BASE_URL: ${PUBLIC_URL:-https://${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}}
 
 services:
   db: *service
@@ -33,9 +39,68 @@ services:
   migrate:
     <<: *backend
     restart: "no"
-  web: *backend
+  web:
+    <<: *backend
+    networks: [front]
   worker: *backend
+  control-worker: *backend
   beat: *backend
+  # Eigener Dienst: Nur er kennt den Zugang zum externen Sicherungsziel.
+  backup:
+    <<: *backend
+    extends:
+      file: compose.yaml
+      service: migrate
+    build:
+      context: .
+      target: backup
+    image: datenstream-backup:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+    command: ["python", "manage.py", "run_backups"]
+    environment:
+      <<: *environment
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-}
+      RESTIC_CACHE_DIR: /backups/.cache
+      BACKUP_KEEP_LOCAL: ${BACKUP_KEEP_LOCAL:-3}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+    volumes: [backups:/backups]
+    stop_grace_period: 60s
+    healthcheck:
+      # Eine große Sicherung darf dauern; Ausbleiben meldet zusätzlich die Störungsübersicht.
+      test: ["CMD-SHELL", 'test "$$(find /tmp/backup-alive -mmin -300 2>/dev/null)"']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  stage:
+    <<: *service
+    build:
+      context: .
+      target: stage
+    image: datenstream-stage:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+  rtmp-sink:
+    <<: *service
+    build:
+      context: .
+      target: rtmp-sink
+    image: datenstream-rtmp-sink:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+  runner:
+    <<: *service
+    build:
+      context: .
+      target: runner
+    image: datenstream-runner:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
   proxy:
     <<: *service
     build:
@@ -43,14 +108,17 @@ services:
       target: proxy
     image: datenstream-proxy:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
     environment:
-      PUBLIC_HOST: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
+      SITE_ADDRESS: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
       TLS_EMAIL: ${TLS_EMAIL:?bitte TLS_EMAIL setzen}
+      # „internal“ für einen Test auf localhost ohne öffentliches Zertifikat.
+      TLS_ARGS: ${TLS_ARGS:-${TLS_EMAIL:?bitte TLS_EMAIL setzen}}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
       - "${HTTPS_PORT:-443}:443/udp"
     volumes: [caddy-data:/data, caddy-config:/config]
-    networks: [data, egress]
+    # Ohne Verbindung zu Datenbank und Redis.
+    networks: [front, egress]
     depends_on:
       web: {condition: service_healthy}
     healthcheck:
@@ -63,3 +131,9 @@ volumes:
   # Zertifikate und ACME-Konto: nicht löschen.
   caddy-data:
   caddy-config:
+  # Jüngste Archive. Kein Ersatz für die Kopie außerhalb des Servers.
+  backups:
+
+networks:
+  front:
+    internal: true

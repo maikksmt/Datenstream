@@ -20,10 +20,15 @@ prüfen auch absichtlich kaputte Eingaben und die sichere Übernahmehilfe.
 | `make test` | pytest gegen echtes PostgreSQL/PostGIS, Netzwerkzugriffe gesperrt |
 | `make frontend-test` | TypeScript, ESLint, Prettier, Vitest |
 | `make e2e` | Playwright gegen die Demo; einmalig `cd frontend && npx playwright install chromium` |
+| `make runner-test` | Runner ohne Browser und Encoder |
+| `make scripts-test` | Auswertung des Dauerlaufs, SSH-Sperre |
+| `make stream-smoke` | zwei echte Streams über Steuerung, Browser und Encoder, Prüfung der Aufnahme |
 | `make api-types` | OpenAPI-Schema und TypeScript-Typen neu erzeugen |
 
 `.github/workflows/application.yml` führt dieselben Befehle aus und baut und startet
-zusätzlich den Produktions-Stack samt Sicherung und Wiederherstellung.
+zusätzlich den Produktions-Stack samt Sicherung und Wiederherstellung. Streaming und
+Produktions-Stack laufen dort nativ auf x86-64 und ARM64. `make e2e` und `make stream-smoke`
+legen in der Demo ein Konto mit zufälligem Passwort an.
 
 **Live-Probe (nur bewusst, genau zwei Anfragen):**
 
@@ -73,7 +78,8 @@ nicht nur eine künstlich erfüllte Prozentzahl.
 Datenbankcache, ein Client, 40 Wiederholungen. Vollständiger Aufbau des Snapshots ohne
 Anwendungscache: Median 124 ms, p95 159 ms, 8 Abfragen (Ziel: p95 unter 500 ms).
 24-Stunden-Verlauf p95 11 ms, Stationsliste p95 37 ms. Das ist kein Lasttest mit
-mehreren Nutzern. Ein 24-Stunden-Lauf wurde **nicht** durchgeführt.
+mehreren Nutzern. Ein 24-Stunden-Lauf wurde **nicht** durchgeführt; Ablauf in
+[DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md), Videomessungen in [STREAMING.md](STREAMING.md).
 
 Testdatengröße und Hardware dokumentieren. Snapshot-Latenz und Queryzahl messen;
 N+1 vermeiden. Datenmenge hoch genug für realistische Indexprüfung, aber keine

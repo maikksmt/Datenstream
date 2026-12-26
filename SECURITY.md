@@ -28,6 +28,22 @@ vertrauen. Datenbank, Redis und Gunicorn nicht öffentlich publishen. Keine
 vorgegebenen Admin-Passwörter. Öffentliche API nur lesend; Verwaltungszugriffe
 über authentifiziertes Admin und gegebenenfalls VPN/IP-Einschränkung.
 
+### Control Center und Streaming
+
+- Anmeldung mit Sitzung, CSRF-Schutz und Sperre nach Fehlversuchen je Adresse und Konto;
+  Rechte werden serverseitig geprüft, jede Änderung protokolliert.
+- OAuth-Token und Streamschlüssel liegen verschlüsselt in der Datenbank, der Schlüssel nur in
+  `.env`. Sie erscheinen weder in der API noch in Protokollen.
+- Zugangsdaten erhalten nur die Dienste, die sie brauchen: YouTube nur Webdienst und
+  Steuerungs-Worker, das Sicherungsziel nur der Dienst `backup`.
+- Der Runner startet Chromium mit `--no-sandbox`, weil der Container keine Rechte für dessen
+  Namespaces hat. Ausgleich: nur eigene interne Seiten, gesperrte fremde Adressen, kein Root,
+  keine Capabilities, schreibgeschütztes Dateisystem, eigenes Netz ohne Datenbank.
+- Kein Docker-Socket in irgendeinem Dienst, keine Shellbefehle aus der Oberfläche.
+- Konten verwaltet nur ein Superuser: Wer Konten ändern darf, könnte sich selbst alle Rechte geben.
+- Automatisches Deployment aus dem öffentlichen Repository: siehe
+  [DEPLOYMENT_UBUNTU.md](docs/DEPLOYMENT_UBUNTU.md).
+
 Deployment-Checks gegen Produktionssettings ausführen. Backups verschlüsselt,
 außerhalb des Servers und mit geprüftem Restore vorhalten. Keine Migrationen
 parallel in jedem Workerstart. Kein automatischer Datenbank-Downgrade beim Rollback.

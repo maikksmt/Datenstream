@@ -7,16 +7,19 @@ const BKG_SOURCES =
 interface Props {
   dashboard: Dashboard | null
   now: number
+  /** Zusatz des Betreibers; ersetzt die Quellenangabe nicht. */
+  note?: string
 }
 
 /** Quelle, Alter, Lizenz und Hinweis bleiben in jeder Ansicht sichtbar. */
-export function Footer({ dashboard, now }: Props) {
+export function Footer({ dashboard, now, note }: Props) {
   const source = dashboard?.source
   const imported = dashboard?.last_successful_import_at
   return (
     <footer className="footer">
       <p className="disclaimer">
         <strong>Keine amtliche Hochwasserwarnung.</strong> Ungeprüfte Rohdaten ohne Gewähr.
+        {note && ` ${note}`}
       </p>
       <p>
         Quelle:{' '}

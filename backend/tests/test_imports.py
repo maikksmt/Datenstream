@@ -478,7 +478,7 @@ def test_due_series_prefer_focus_and_never_checked(source, upstream, adapter):
     assert checked not in history.due_series(source, NOW)
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_parallel_imports_of_one_series_create_no_duplicates(upstream, adapter):
     """Manueller und geplanter Abruf derselben Reihe gleichzeitig."""
     from importlib import import_module

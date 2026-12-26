@@ -43,6 +43,7 @@
     "docs/DASHBOARD_SPECIFICATION.md",
     "docs/DATA_MODEL.md",
     "docs/DATA_SOURCES.md",
+    "docs/DEPLOYMENT_SHARED.md",
     "docs/DEPLOYMENT_UBUNTU.md",
     "docs/KIT_VERIFICATION.md",
     "docs/LICENSING.md",
@@ -66,7 +67,15 @@
     "scripts/install_into_repo.py",
     "scripts/validate_starter_kit.py",
     "starter-kit.manifest.json",
-    "tests/starter_kit/test_tools.py"
+    "tests/starter_kit/test_tools.py",
+    "LICENSE",
+    "NOTICE",
+    "docs/ACCEPTANCE.md",
+    "docs/RETENTION.md",
+    "docs/DEPENDENCY_REVIEW.md",
+    "docs/decisions/0004-streaming-and-operations.md",
+    "prompts/04-control-center.md",
+    "prompts/05-oracle-betrieb.md"
   ],
   "skills": [
     "dashboard-design",

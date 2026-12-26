@@ -7,6 +7,12 @@ os.environ.setdefault("POSTGRES_DB", "datenstream")
 os.environ.setdefault("POSTGRES_USER", "datenstream")
 os.environ["DATA_MODE"] = "live"
 os.environ["DEMO_FIXED_NOW"] = ""
+os.environ["YOUTUBE_PROVIDER"] = "google"
+os.environ["CREDENTIALS_KEYS"] = "ZGF0ZW5zdHJlYW0tbnVyLWZ1ZXItdGVzdHMtMDAwMDE="
+os.environ["RUNNER_TOKEN"] = "runner-token-nur-fuer-tests-0000001"
+os.environ["GOOGLE_OAUTH_CLIENT_ID"] = "client"
+os.environ["GOOGLE_OAUTH_CLIENT_SECRET"] = "client-secret"
+os.environ["CONTROL_BASE_URL"] = "https://testserver"
 
 from .base import *  # noqa: F403
 from .base import REST_FRAMEWORK

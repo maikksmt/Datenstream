@@ -13,3 +13,4 @@ backups
 artifacts
 docs
 backend/staticfiles
+secrets

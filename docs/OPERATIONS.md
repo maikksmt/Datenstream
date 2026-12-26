@@ -1,75 +1,108 @@
-# Betrieb, Beobachtung und Wiederherstellung
+# Betrieb, Überwachung und Wiederherstellung
 
-## Zu beobachtende Signale
-
-ImportRun-Status, letzter erfolgreicher Katalog-/Current-/Historienlauf, Request-
-Latenz und Fehlerquoten, älteste nicht abgeglichene Reihe, Queue-Backlog, Beat-
-und Workerherzschlag, DB-Größe, freier Speicher, API-Latenz und Browserfehler.
-Messalter ist ein fachliches Signal; HTTP 200 beweist keine neuen Messungen.
-
-Liveness prüft Prozessfähigkeit ohne externe API. Readiness prüft notwendige
-interne Dienste mit kurzen Timeouts. Quellenstörung allein macht nicht zwingend
-die lesende API unbereit: bekannte Werte können als alt bereitgestellt werden.
-Öffentlicher Status zeigt keine internen Hostnamen, Zugangsdaten oder Stacktraces.
-
-### Vorhandene Prüfstellen
+## Wo man hinsieht
 
 | Stelle | Aussage |
 | --- | --- |
-| `docker compose ps` | Healthchecks aller Dienste, auch Worker und Beat |
+| Control Center → Übersicht und System | Streams, Datenalter, Dienste, Server, Sicherungen, offene Störungen |
 | `/health/live/`, `/health/ready/` | Prozess; Datenbank (503) und Cache (`degraded`) |
-| `/api/v1/status/` | Importzustand, Abdeckung und Lebenszeichen des Zeitplans |
-| `manage.py check_data_freshness` | für Cron/Monitoring, Exitcode ungleich 0 bei Problemen |
-| Verwaltung, „Importläufe“ | Ergebnis, Zähler und bis zu 25 Fehler je Lauf |
+| `docker compose ps` | Healthchecks aller Dienste |
+| `manage.py check_data_freshness` | Exitcode ungleich 0, wenn zu wenig Werte aktuell sind |
+| Control Center → Protokoll | wer was geändert hat |
 
-Eine Benachrichtigung ist nicht eingerichtet.
+HTTP 200 beweist keine neuen Messungen. Datenalter, Anwendung, Browser, Encoder und
+YouTube-Empfang werden deshalb getrennt überwacht.
 
-## Standardreaktionen
+## Benachrichtigungen
 
-| Ereignis | Verhalten |
+Der Steuerungs-Worker prüft jede Minute und meldet eine Störung einmal, bei Verschlechterung
+sofort erneut, danach täglich und am Ende die Entwarnung. Kurze Aussetzer melden nichts.
+
+| Einrichtung in `.env` | Wirkung |
 | --- | --- |
-| Quelle down/429 | Budget reduzieren, Retry-After, Backoff; letzte Werte markieren |
-| Einzelreihe ungültig | isolieren, Run partial, keine guten Werte mit null überschreiben |
-| Workerabsturz | Locks verfallen kontrolliert, Run als unterbrochen erkennbar, idempotenter Neustart |
-| Cache/Broker verloren | API kann DB lesen; Abgleichjobs reparieren verpasste Arbeit |
-| DB knapp/voll | keine stillen Datenlöschungen; Alarm, Speicher/Retentionentscheidung |
-| Browser offline | letzte Ansicht mit Alter und Offline-Banner, automatischer Reconnect |
-| Streamencoder aus | Datensammlung läuft unabhängig weiter |
+| `NOTIFY_NTFY_URL` (`https://ntfy.sh/GEHEIMES-THEMA`), optional `NOTIFY_NTFY_TOKEN` | Push aufs iPhone über die App ntfy. Wer den Themennamen kennt, liest mit: lang und zufällig wählen. |
+| `NOTIFY_EMAIL_TO`, `SMTP_*` | E-Mail |
+| `NOTIFY_HEARTBEAT_URL` | Aufruf je Minute an einen externen Dienst, der sich meldet, wenn der Aufruf ausbleibt |
 
-## Backupvertrag
+**Der letzte Punkt ist nötig**, denn ein ausgefallener Server kann sich nicht selbst melden.
+Danach „Testmeldung senden“ unter System drücken. Ergänzend prüft `.github/workflows/monitor.yml`
+von außen, sobald die Variable `MONITOR_ENABLED=true` und das Secret `MONITOR_URL`
+(`https://DOMAIN/health/ready/`) gesetzt sind. GitHub verspätet solche Läufe und schaltet sie nach
+60 Tagen ohne Aktivität im Repository ab; sie ersetzen den externen Dienst nicht.
 
-Zunächst tägliches PostgreSQL-Backup und Kopie außerhalb des Hosts; RPO-Ziel 24h,
-RTO erst nach Restore-Test messen. Volumes sind kein Backup. Version/Extension-
-Kompatibilität, Rollen, Schema und notwendige Konfigurationsdateien berücksichtigen.
-Secrets getrennt verschlüsselt sichern. Logs und Rückgabecodes kontrollieren,
-leere Backups nicht als Erfolg behandeln. Aufbewahrung explizit festlegen.
+## Sicherungen
 
-Restore in frischer Testdatenbank demonstrieren; Stations-/Messwertanzahl,
-Stichproben und API prüfen. Kein ungetestetes Restore-Skript auf Produktion ausführen.
-Für engere Verlustgrenzen spätere WAL/PITR-Strategie separat entscheiden.
+Der Dienst `backup` läuft täglich zur Zeit `BACKUP_TIME`, nach einem Ausfall sofort, nach einem
+Fehlschlag stündlich:
+
+1. `pg_dump` aus einem festen Schnappschuss, Prüfung des Archivs auf die wichtigen Tabellen.
+2. Verschlüsselte Kopie mit restic an das externe Ziel; dort bleiben 7 Tages-, 4 Wochen- und
+   6 Monatsstände (`BACKUP_KEEP_*`).
+3. Alle `BACKUP_VERIFY_DAYS` Tage die **Restore-Probe**: Die externe Kopie wird zurückgeholt, in
+   eine eigene leere Datenbank eingespielt und gegen die Zeilenzahlen des Schnappschusses
+   verglichen. Danach wird nur diese Prüfdatenbank gelöscht.
+
+Die Systemseite zeigt für jeden Lauf getrennt: erstellt, extern kopiert, Restore geprüft. Ohne
+externes Ziel erscheint dauerhaft ein Hinweis; eine Datei auf demselben Server ist keine Sicherung
+gegen dessen Verlust.
+
+### Externes Ziel: Oracle Object Storage
+
+Kostenlos sind laut [Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+20 GB und 50.000 Anfragen je Monat. Bucket (privat) und „Customer Secret Key“ in der Konsole anlegen, dann
+nach dem [S3-Endpunkt](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/s3compatibleapi.htm):
+
+```text
+RESTIC_REPOSITORY=s3:https://NAMESPACE.compat.objectstorage.REGION.oci.customer-oci.com/BUCKET
+BACKUP_S3_KEY_ID=…
+BACKUP_S3_SECRET=…
+BACKUP_S3_REGION=REGION
+```
+
+Dieses Ziel liegt außerhalb der Instanz, aber im selben Oracle-Konto. Gegen den Verlust des
+Kontos hilft nur ein Ziel bei einem anderen Anbieter. Geprüft ist bisher ein lokales
+restic-Repository, Object Storage noch nicht.
 
 ### Befehle
 
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.production.yaml   # lokal: compose.local.yaml
-scripts/backup.sh /sicherer/pfad
-scripts/restore.sh /sicherer/pfad/datenstream-….dump
+docker compose exec backup python manage.py run_backups --once --verify   # sofort, mit Probe
+docker compose exec backup restic snapshots
+docker compose exec backup restic restore latest --target /backups/geholt
+scripts/backup.sh /pfad                                    # Archiv auf den Host
+scripts/restore.sh /pfad/datenstream-….dump                # in eine NEUE Datenbank
 ```
 
-`backup.sh` schreibt ein PostgreSQL-Archiv und verwirft es, wenn die Messwerttabelle
-fehlt. `restore.sh` legt immer eine **neue** Datenbank an, überschreibt nie eine
-vorhandene und zeigt danach Anzahl und jüngste Messung. Für tägliche Sicherungen den
-ersten Befehl per Cron oder systemd-Timer aufrufen, Ergebnis verschlüsselt auf ein anderes
-System kopieren und alte Dateien nach eigener Regel löschen.
+`restore.sh` überschreibt nie eine vorhandene Datenbank und nennt am Ende den Schritt zum
+Umschalten.
 
-Geprüft am 2026-12-26 mit echten Daten: 788 Stationen und 8.015 Messwerte gesichert,
-in eine neue Datenbank eingespielt und dort über die API gelesen; je rund eine Sekunde.
-Für große Bestände ist die Dauer noch zu messen.
+**Kompletter Verlust des Servers:** neu installieren wie in
+[DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md), aber die gesicherte `.env` verwenden; Archiv mit
+restic holen, mit `restore.sh` einspielen, `POSTGRES_DB` umstellen, neu starten.
 
-## Release-Nachweis
+## Standardreaktionen
 
-Commit, Imageversionen, Migrationen, Zeitpunkt, Operator, Checks, Backup-ID und
-Rollbackplan protokollieren. Kein YouTube-Streamschlüssel in Logs/Screenshots.
-Import- und Versionsupdates klein halten, gegen lokale Fixtures und eine
-begrenzte echte Quellenprobe prüfen. Kein automatischer Veröffentlichungszeitplan
-wird durch dieses Dokument eingerichtet.
+| Ereignis | Verhalten |
+| --- | --- |
+| Quelle gestört oder drosselt | Budget senken, warten, letzte Werte gekennzeichnet weiter zeigen |
+| einzelne Reihe ungültig | isolieren, Lauf „teilweise“, gute Werte bleiben |
+| Worker stürzt ab | Sperren verfallen, nächster Lauf setzt fort |
+| Redis weg | Anzeige liest aus der Datenbank; laufende Streams senden weiter |
+| Speicherplatz unter 20 % | Meldung; unter 10 % erneut. Es wird nichts ohne Freigabe gelöscht, siehe [RETENTION.md](RETENTION.md) |
+| Browser oder Encoder fällt aus | begrenzte Neustarts, siehe [STREAMING.md](STREAMING.md) |
+
+Containerprotokolle sind je Dienst auf 5 × 10 MB begrenzt. Zugangsdaten, OAuth-Token und
+Streamschlüssel werden vor dem Protokollieren entfernt.
+
+## Konten und Schlüssel
+
+- `make control-account NAME=anna ROLE=Operator` lokal, auf dem Server
+  `docker compose exec web python manage.py set_control_account NAME --role ROLLE`.
+- `manage.py rotate_credentials_key` verschlüsselt gespeicherte Zugangsdaten neu: neuen Schlüssel
+  in `CREDENTIALS_KEYS` voranstellen, neu starten, Befehl ausführen, alten entfernen.
+
+## Für jede Änderung festhalten
+
+Commit, Migrationen, Zeitpunkt, Prüfungen, Sicherung und Rückweg. Kein Streamschlüssel in
+Protokollen oder Screenshots.

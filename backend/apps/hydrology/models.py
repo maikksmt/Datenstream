@@ -226,3 +226,95 @@ class HistoryGap(models.Model):
 
     def __str__(self):
         return f"{self.start:%Y-%m-%d %H:%M} – {self.end:%Y-%m-%d %H:%M} UTC"
+
+
+class Aggregate(models.Model):
+    """Abgeleitete Verdichtung, keine Messung.
+
+    `total` und `count` bleiben getrennt gespeichert, damit größere Zeiträume korrekt
+    gewichtet entstehen. Der Mittelwert ist das arithmetische Mittel der Einzelwerte.
+    """
+
+    count = models.PositiveIntegerField("Anzahl")
+    expected = models.PositiveIntegerField("Erwartete Anzahl", null=True)
+    total = models.DecimalField("Summe", max_digits=24, decimal_places=6)
+    minimum = models.DecimalField("Minimum", **VALUE)
+    maximum = models.DecimalField("Maximum", **VALUE)
+    first_at = models.DateTimeField("Erste Beobachtung")
+    first_value = models.DecimalField("Erster Wert", **VALUE)
+    last_at = models.DateTimeField("Letzte Beobachtung")
+    last_value = models.DecimalField("Letzter Wert", **VALUE)
+    corrections = models.PositiveIntegerField("Korrekturen der Quelle", default=0)
+
+    class Meta:
+        abstract = True
+
+
+class HourlyAggregate(Aggregate):
+    time_series = models.ForeignKey(
+        TimeSeries, on_delete=models.CASCADE, related_name="hourly", db_index=False
+    )
+    start = models.DateTimeField("Stunde (UTC)")
+
+    class Meta:
+        verbose_name = "Stundenwert"
+        verbose_name_plural = "Stundenwerte"
+        ordering = ["-start"]
+        constraints = [models.UniqueConstraint(fields=["time_series", "start"], name="uniq_hourly")]
+        indexes = [models.Index(fields=["start"])]
+
+    def __str__(self):
+        return f"{self.start:%Y-%m-%d %H:00} UTC"
+
+
+class DailyAggregate(Aggregate):
+    """Kalendertag in Europe/Berlin mit 23, 24 oder 25 Stunden; Grenzen in UTC."""
+
+    time_series = models.ForeignKey(
+        TimeSeries, on_delete=models.CASCADE, related_name="daily", db_index=False
+    )
+    day = models.DateField("Tag (Europe/Berlin)")
+    start = models.DateTimeField("Beginn")
+    end = models.DateTimeField("Ende")
+    hours = models.PositiveSmallIntegerField("Stunden mit Messung")
+
+    class Meta:
+        verbose_name = "Tageswert"
+        verbose_name_plural = "Tageswerte"
+        ordering = ["-day"]
+        constraints = [models.UniqueConstraint(fields=["time_series", "day"], name="uniq_daily")]
+        indexes = [models.Index(fields=["day"])]
+
+    def __str__(self):
+        return f"{self.day}"
+
+
+class CondensedDay(models.Model):
+    """Stand der Verdichtung je Kalendertag über alle Reihen."""
+
+    day = models.DateField("Tag (Europe/Berlin)", primary_key=True)
+    start = models.DateTimeField("Beginn")
+    end = models.DateTimeField("Ende")
+    verified_at = models.DateTimeField("Vollständig geprüft", null=True, blank=True)
+    # Seit der Verdichtung kamen Werte oder Korrekturen hinzu.
+    dirty = models.BooleanField("Neu zu berechnen", default=True)
+    raw_count = models.PositiveIntegerField("Verdichtete Messwerte", default=0)
+    error = models.CharField("Fehler", max_length=300, blank=True)
+    # Ab hier sind die Rohwerte unvollständig: nie neu berechnen, nichts nachtragen.
+    deletion_started_at = models.DateTimeField("Löschung begonnen", null=True, blank=True)
+    raw_deleted_at = models.DateTimeField("Messwerte gelöscht", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Verdichteter Tag"
+        verbose_name_plural = "Verdichtete Tage"
+        ordering = ["-day"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(deletion_started_at__isnull=True)
+                | Q(verified_at__isnull=False, dirty=False),
+                name="delete_only_verified_days",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.day}"

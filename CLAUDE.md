@@ -5,7 +5,9 @@
 Arbeite im Root des Repositorys `maikksmt/Datenstream`. Lies zuerst
 [README.md](README.md), [docs/PROGRESS.md](docs/PROGRESS.md) und den ausdrücklich
 beauftragten Prompt. Der vollständige MVP-Auftrag ist
-[prompts/01-build-mvp.md](prompts/01-build-mvp.md).
+[prompts/01-build-mvp.md](prompts/01-build-mvp.md), der Ausbau zur Betriebsplattform
+[prompts/04-control-center.md](prompts/04-control-center.md) und
+[prompts/05-oracle-betrieb.md](prompts/05-oracle-betrieb.md).
 
 ## Verbindliche Referenzen nach Bedarf
 
@@ -34,6 +36,8 @@ python3 scripts/validate_starter_kit.py
 python3 -m unittest discover -s tests/starter_kit -v
 make lint && make test            # Backend, benötigt Docker
 make frontend-test                # Frontend, benötigt Node
+make runner-test && make scripts-test
+make stream-smoke                 # zwei echte Streams gegen das lokale Testziel
 make e2e                          # Browser gegen die Demo
 ```
 

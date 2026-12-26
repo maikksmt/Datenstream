@@ -1,0 +1,12 @@
+# Zusatz für einen Server ohne Domain: nur über einen SSH-Tunnel erreichbar.
+# Kein öffentlicher Port, kein anderer Webserver beteiligt. Zertifikat und .env erzeugt
+# scripts/init-tunnel.sh; Anleitung: docs/DEPLOYMENT_SHARED.md
+services:
+  proxy:
+    environment:
+      SITE_ADDRESS: localhost
+      TLS_ARGS: /certs/localhost.crt /certs/localhost.key
+    ports: !override
+      - "127.0.0.1:${SHARED_PORT:-8090}:443"
+    volumes:
+      - ./secrets/tls:/certs:ro

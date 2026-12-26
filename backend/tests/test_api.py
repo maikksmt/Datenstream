@@ -178,6 +178,7 @@ def test_hourly_aggregates(client, data):
         "last": "103.000000",
         "count": 4,
         "expected": 4,
+        "condensed": False,
     }
     assert len(body["results"]) == 2
     # Angeschnittene Gruppen erwarten nur Werte innerhalb des Fensters.

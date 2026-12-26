@@ -10,6 +10,7 @@ from apps.datasources.adapters.contracts import MeasurementRecord
 from apps.datasources.services.runs import RunRecorder
 
 from ..models import Measurement, MeasurementRevision, TimeSeries
+from . import condense
 
 
 def _metadata(record: MeasurementRecord) -> dict | None:
@@ -59,8 +60,19 @@ def store(
         if (row.time_series_id, row.measured_at) in pending
     }
 
+    # Bewusst verdichtete Zeiträume werden durch erneute Abrufe nicht wieder aufgefüllt.
+    affected = {
+        key[1]: key
+        for key, (_, record) in pending.items()
+        if key not in existing or existing[key].value != record.value
+    }
+    closed = condense.note_changes(affected) if affected else set()
+
     created, changed, revisions = [], [], []
     for key, (series, record) in pending.items():
+        if closed and key[1] in affected and condense.local_day(key[1]) in closed:
+            run.add("condensed_skipped")
+            continue
         metadata = _metadata(record)
         row = existing.get(key)
         if row is None:

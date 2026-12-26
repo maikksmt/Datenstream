@@ -18,6 +18,7 @@ class DataSource(models.Model):
         verbose_name = "Datenquelle"
         verbose_name_plural = "Datenquellen"
         ordering = ["slug"]
+        permissions = [("operate_source", "Datenquellen anhalten und Importe auslösen")]
 
     def __str__(self):
         return self.name

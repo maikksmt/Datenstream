@@ -61,3 +61,10 @@ def server_error(request):
     if _wants_json(request):
         return JsonResponse(body("internal_error", detail, request), status=500)
     return HttpResponse(detail, status=500, content_type="text/plain; charset=utf-8")
+
+
+def csrf_failure(request, reason=""):
+    detail = "Sicherheitsprüfung fehlgeschlagen. Bitte die Seite neu laden."
+    if _wants_json(request):
+        return JsonResponse(body("csrf_failed", detail, request), status=403)
+    return HttpResponse(detail, status=403, content_type="text/plain; charset=utf-8")

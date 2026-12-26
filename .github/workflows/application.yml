@@ -60,6 +60,42 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make runner-test
+      - run: make scripts-test
+
+  # Browser, Encoder und Aufnahme nativ auf beiden Architekturen. Kein Zugriff auf YouTube.
+  streaming:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start demo stack
+        run: make demo-up
+      - name: Two parallel local streams
+        run: make stream-smoke
+      - name: Service logs
+        if: failure()
+        run: docker compose -p datenstream-demo logs --tail=100
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stream-${{ matrix.os }}
+          path: artifacts/stream
+          retention-days: 7
+
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -92,15 +128,25 @@ jobs:
           retention-days: 7
 
   production-stack:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     env:
       COMPOSE_FILE: compose.yaml:compose.production.yaml
       # Nur für diesen Wegwerf-Test; es werden keine Live-Daten abgerufen.
       PUBLIC_HOST: localhost
+      # Auf GitHub-Runnern belegt ein eigener Prozess 127.0.0.2:443.
+      HTTP_PORT: "8180"
+      HTTPS_PORT: "8543"
+      TLS_ARGS: internal
       TLS_EMAIL: ci@example.invalid
       RELEASE: ci
       PEGELONLINE_ENABLED: "false"
+      # Ersatz für das externe Ziel; prüft Verschlüsselung, Kopie und Restore-Probe.
+      RESTIC_REPOSITORY: /backups/ci-repository
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,15 +160,144 @@ jobs:
       - name: Routes through Caddy
         run: |
           docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt /tmp/root.crt
-          for path in / /dashboards/pegel/ /health/ready/ /api/v1/hydrology/dashboard/ /admin/login/ /static/admin/css/base.css; do
+          for path in / /control/ /dashboards/pegel/ /health/ready/ /api/v1/hydrology/dashboard/ /admin/login/ /static/admin/css/base.css; do
             echo "$path"
-            curl --fail --silent --show-error --cacert /tmp/root.crt --output /dev/null "https://localhost$path"
+            curl --fail --silent --show-error --cacert /tmp/root.crt --output /dev/null "https://localhost:$HTTPS_PORT$path"
           done
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
+          for path in /internal/runner/sync/ /stage-api/x/; do
+            test "$(curl -s --cacert /tmp/root.crt -o /dev/null -w '%{http_code}' "https://localhost:$HTTPS_PORT$path")" = 404
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")" = 308
+      - name: Backup service with external copy and restore check
+        run: |
+          docker compose exec -T backup python manage.py run_backups --once --verify | tee /tmp/backup.log
+          grep -q "extern: True, Restore geprüft: True" /tmp/backup.log
       - name: Backup and restore into a new database
         run: |
           scripts/backup.sh /tmp/backup
           scripts/restore.sh /tmp/backup/*.dump restore_test
       - name: Service logs
         if: failure()
-        run: docker compose logs --tail=100
+        run: |
+          sudo ss -ltnp
+          docker compose logs --tail=100
+
+  # Betrieb neben anderen Anwendungen: eigener Benutzer, Docker ohne Root-Rechte, feste
+  # Obergrenzen und eine Seite im vorhandenen nginx. Wie docs/DEPLOYMENT_SHARED.md.
+  shared-host:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      SITE: datenstream.example.org
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Server with another application behind nginx
+        run: |
+          # Das Runner-Image gibt hier allen Benutzern Pfade seines eigenen Kontos vor.
+          sudo sed -i '/^XDG_/d' /etc/environment
+          sudo systemctl disable --now docker.service docker.socket containerd.service
+          sudo apt-get purge -y -q 'docker-*' containerd.io
+          sudo rm -rf /var/run/docker.sock /etc/apt/sources.list.d/docker*
+          sudo apt-get update -q
+          sudo apt-get install -y -q nginx-light certbot
+          sudo rm -f /etc/nginx/sites-enabled/default
+          printf 'server { listen 80; server_name nachbar.example.org; location / { return 200 "nachbar"; } }\n' |
+            sudo tee /etc/nginx/sites-enabled/nachbar > /dev/null
+          sudo systemctl restart nginx
+          getfacl -p /home
+          sudo iptables-save | grep -v '^[#:]' | sort > /tmp/firewall.before
+          systemctl show nginx -p MainPID -p NRestarts > /tmp/nginx.before
+      - name: Account, limits and rootless Docker
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/key
+          sudo scripts/setup_shared_host.sh pruefen
+          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          # Eine Verknüpfung im Ordner des Kontos darf root nicht auf fremde Dateien lenken.
+          echo geheim | sudo install -m 600 /dev/stdin /root/fremd
+          sudo -iu datenstream sh -euc 'mv .ssh/authorized_keys keys; ln -s /root/fremd .ssh/authorized_keys'
+          if sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"; then exit 1; fi
+          test "$(sudo stat -c %U /root/fremd) $(sudo cat /root/fremd)" = 'root geheim'
+          sudo -iu datenstream mv keys .ssh/authorized_keys
+          sudo iptables-save | grep -v '^[#:]' | sort | diff /tmp/firewall.before -
+          systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
+          test "$(sudo grep -c . /home/datenstream/.ssh/authorized_keys)" = 1
+          if id -nG datenstream | grep -qwE 'sudo|docker|adm'; then exit 1; fi
+          if systemctl is-active docker.service; then exit 1; fi
+          sudo cp -r . /home/datenstream/Datenstream
+          sudo chown -R datenstream:datenstream /home/datenstream/Datenstream
+      # So läuft es auf einem Server ohne Domain: kein öffentlicher Port, nginx unberührt.
+      - name: Production stack through an SSH tunnel
+        run: |
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          scripts/init-tunnel.sh
+          echo PEGELONLINE_ENABLED=false >> .env
+          docker compose up -d --build --wait --wait-timeout 300
+          docker compose exec -T -e CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 web python manage.py set_control_account ci-admin --role Administrator
+          EOF
+          sudo cat /home/datenstream/Datenstream/secrets/tls/localhost.crt > /tmp/tunnel.crt
+          if sudo ss -ltnH | awk '{ print $4 }' | grep -E ':(8090|5432|6379|8000)$' | grep -v '^127\.0\.0\.1:'; then exit 1; fi
+          ssh -i /tmp/key -o StrictHostKeyChecking=accept-new -o ExitOnForwardFailure=yes -f -N \
+            -L 18090:127.0.0.1:8090 datenstream@localhost
+          for path in / /control/ /health/ready/ /admin/login/; do
+            echo "$path"; curl -fsS --cacert /tmp/tunnel.crt -o /dev/null "https://localhost:18090$path"
+          done
+          test "$(curl -s --cacert /tmp/tunnel.crt -o /dev/null -w '%{http_code}' https://localhost:18090/internal/runner/sync/)" = 404
+          # Anmeldung mit CSRF-Schutz über HTTPS. Ohne Messdaten startet hier kein Stream.
+          CONTROL_USER=ci-admin CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 SSL_CERT_FILE=/tmp/tunnel.crt PYTHONPATH=scripts \
+            python3 -c 'from stream_smoke import Api; api = Api("https://localhost:8090"); api.login(); print(len(api.call("GET", "profiles/")["results"]), "Profile")'
+          systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
+      - name: Limits apply to all containers
+        run: |
+          slice="user-$(id -u datenstream).slice"
+          systemctl show "$slice" -p CPUQuotaPerSecUSec -p CPUWeight -p MemoryMax -p MemoryCurrent
+          test "$(systemctl show "$slice" -p CPUQuotaPerSecUSec --value)" != infinity
+          test "$(systemctl show "$slice" -p MemoryMax --value)" != infinity
+          sudo -iu datenstream sh -c 'docker info --format "{{.CgroupDriver}} {{.SecurityOptions}}"; cat /proc/$(docker inspect -f "{{.State.Pid}}" datenstream-runner-1)/cgroup' | tee /tmp/cgroup
+          grep -q "$slice" /tmp/cgroup
+      - name: Production stack behind nginx
+        run: |
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e '/^PUBLIC_URL=/d' -e 's/compose.tunnel.yaml/compose.shared.yaml/' .env
+          docker compose up -d --wait --wait-timeout 300
+          EOF
+          # Zertifikat, Fehlschläge, Rücknahme und Erneuerung gegen einen lokalen Testserver.
+          image=ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+          sudo -iu datenstream sh -euc "docker create --name pebble $image > /dev/null; mkdir pebble; docker cp pebble:/app pebble/app; docker cp pebble:/test pebble/test; docker rm pebble > /dev/null"
+          sudo cp -r /home/datenstream/pebble /tmp/pebble
+          sudo tests/scripts/shared_site.sh /tmp/pebble "$SITE" 200
+          password=$(sudo cat /run/datenstream-test-password)
+          get() { curl --silent --show-error --insecure --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
+          for path in / /control/ /admin/login/ /api/control/session/; do
+            echo "$path"
+            test "$(get "https://$SITE$path")" = 401
+            test "$(get -u "datenstream:falsch" "https://$SITE$path")" = 401
+            test "$(get -u "datenstream:$password" "https://$SITE$path")" = 200
+          done
+          test "$(get "https://$SITE/health/ready/")" = 200
+          test "$(get -u "datenstream:$password" "https://$SITE/internal/runner/sync/")" = 404
+          test "$(get "http://$SITE/")" = 308
+          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+          test "$(curl -s -H 'Host: unbekannt.example.org' http://127.0.0.1/)" = nachbar
+      # Grenze eines Servers mit zwei Kernen, auch wenn der Runner mehr hat.
+      - name: Local 1080p stream within one and a half cores
+        run: |
+          sudo systemctl set-property --runtime "user-$(id -u datenstream).slice" CPUQuota=150%
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          docker compose down
+          sed -i '/^COMPOSE_FILE=/d' .env
+          make stream-smoke PROFILES=pegel-deutschland
+          EOF
+          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+      - name: Logs
+        if: failure()
+        run: |
+          sudo ss -ltnp
+          sudo nginx -t || true
+          sudo journalctl --no-pager -n 80 "_UID=$(id -u datenstream)"
+          sudo -iu datenstream sh -c 'docker ps -a; cd Datenstream && docker compose logs --tail=60; docker compose -p datenstream-demo logs --tail=60'

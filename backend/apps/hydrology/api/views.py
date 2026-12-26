@@ -245,6 +245,7 @@ class MeasurementListView(APIView):
             "start": period.start,
             "end": period.end,
             "equidistance_minutes": series.equidistance_minutes,
+            "condensed_before": queries.condensed_before(period.start, period.end),
             "coverage": {
                 "count": rows.count(),
                 "expected": queries.expected_count(series, period.start, period.end),
@@ -262,7 +263,9 @@ class AggregateListView(APIView):
         summary="Stunden- oder Tageswerte einer Wasserstandsreihe",
         description=(
             "min/max/mean/first/last und Abdeckung je Gruppe, höchstens 365 Tage. "
-            "Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen."
+            "Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen. "
+            "condensed kennzeichnet gespeicherte Verdichtungen älterer, gelöschter Messwerte; "
+            "deren Tage sind Kalendertage in Europe/Berlin."
         ),
         parameters=[
             *PERIOD,
@@ -288,7 +291,7 @@ class AggregateListView(APIView):
             "start": period.start,
             "end": period.end,
             "resolution": resolution,
-            "results": queries.buckets(series, period.start, period.end, resolution),
+            "results": queries.buckets_with_condensed(series, period.start, period.end, resolution),
         }
         return Response(serializers.AggregateSerializer(data).data)
 

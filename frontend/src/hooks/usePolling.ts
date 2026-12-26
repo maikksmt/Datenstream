@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchSnapshot } from '../api/client'
+import { PUBLIC_SOURCE, type SnapshotSource, fetchSnapshot } from '../api/client'
 import type { Snapshot } from '../api/types'
 import type { ServerClock } from './useNow'
 
@@ -27,8 +27,11 @@ export function nextDelay(
   return Math.min(MAX_DELAY_MS, 5000 * 2 ** (failures - 1)) * (0.75 + random / 2)
 }
 
-/** Fragt den Snapshot ohne Überschneidung ab; letzte Daten bleiben bei Fehlern erhalten. */
-export function usePolling(): PollState {
+/**
+ * Fragt den Snapshot ohne Überschneidung ab; letzte Daten bleiben bei Fehlern erhalten.
+ * Eine andere revision (geänderte Einstellungen) löst sofort einen neuen Abruf aus.
+ */
+export function usePolling(source: SnapshotSource = PUBLIC_SOURCE, revision = ''): PollState {
   const [state, setState] = useState<PollState>(INITIAL)
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export function usePolling(): PollState {
       running = true
       window.clearTimeout(timer)
       try {
-        const snapshot = await fetchSnapshot(controller.signal)
+        const snapshot = await fetchSnapshot(controller.signal, source)
         failures = 0
         refresh = snapshot.dashboard.refresh_seconds
         const server = Date.parse(snapshot.dashboard.server_time)
@@ -72,7 +75,7 @@ export function usePolling(): PollState {
       window.clearTimeout(timer)
       window.removeEventListener('online', reconnect)
     }
-  }, [])
+  }, [source, revision])
 
   return state
 }

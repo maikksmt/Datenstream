@@ -47,7 +47,7 @@ nennen unterschiedliche Historiengrenzen (31/30 Tage); das Kit wählt konservati
 
 ## Offene Quellenprüfung
 
-Die Software-Lizenz bleibt offen. Karte und Bearbeitung sind in
+Der Anwendungscode steht unter Apache-2.0. Karte und Bearbeitung sind in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) belegt.
 
 ## Bei der Umsetzung geprüft (2026-12-26)
@@ -58,5 +58,12 @@ Die Software-Lizenz bleibt offen. Karte und Bearbeitung sind in
 | PostGIS/GEOS/GDAL | https://docs.djangoproject.com/en/5.2/ref/contrib/gis/install/geolibs/ | siehe TECH_STACK.md |
 | Celery | https://docs.celeryq.dev/en/stable/ | Python 3.8 bis 3.13 |
 | MapLibre 6 | https://maplibre.org/maplibre-gl-js/docs/ | nur ESM, WebGL 2, Worker als eigene Datei |
+| YouTube Encoder | https://support.google.com/youtube/answer/2853702 | Bitraten, Keyframes, RTMPS |
+| YouTube Freischaltung | https://support.google.com/youtube/answer/9228390 | bis zu 24 Stunden |
+| YouTube Live API | https://developers.google.com/youtube/v3/live/docs | liveStream und liveBroadcast getrennt |
+| OAuth-Veröffentlichung | https://support.google.com/cloud/answer/15549945 | „Testing“ läuft nach 7 Tagen ab; Personal und In production nicht |
+| Oracle Always Free | https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm | 2 OCPU/12 GB ARM, 20 GB Object Storage, Rückforderung unbenutzter Instanzen |
+| Oracle S3-Schnittstelle | https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/s3compatibleapi.htm | Endpunkt und Customer Secret Key |
+| GitHub-Umgebungen | https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments | Freigabe vor Zugriff auf Secrets |
 | Karte | https://gdz.bkg.bund.de/ | VG2500, Lizenz im Archiv als PDF: dl-de/by-2-0 |
 | PEGELONLINE | https://pegelonline.wsv.de/webservice/dokuRestapi | 788 Stationen, davon 739 mit Wasserstand; Einheiten cm, m+NN und m+PNP; ETag wird unterstützt |

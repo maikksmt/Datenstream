@@ -4,6 +4,1149 @@
  */
 
 export interface paths {
+    "/api/control/audit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auditprotokoll, neueste zuerst */
+        get: operations["control_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Passwort für besonders wirksame Aktionen bestätigen (gilt zehn Minuten) */
+        post: operations["control_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/defaults/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Globale Standardwerte */
+        get: operations["control_defaults"];
+        /** Globale Standardwerte speichern */
+        put: operations["control_defaults_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/emergency-stop/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alle Sitzungen dieses Systems beenden und Zeitpläne anhalten
+         * @description Ohne Passwortabfrage: Ein Not-Aus darf nicht an einer Rückfrage scheitern.
+         */
+        post: operations["control_emergency_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/login/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anmelden */
+        post: operations["control_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abmelden */
+        post: operations["control_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auswahlwerte für Formulare */
+        get: operations["control_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/options/stations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stationen suchen */
+        get: operations["control_station_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/overview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Übersicht */
+        get: operations["control_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Streamprofile */
+        get: operations["control_profiles"];
+        put?: never;
+        /** Profil anlegen */
+        post: operations["control_profile_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ein Profil
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Stammdaten ändern
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        patch: operations["control_profile_update"];
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/archive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archivieren oder zurückholen; Sitzungen und Versionen bleiben erhalten
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_profile_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/configuration/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Konfiguration
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_profile_configuration"];
+        /**
+         * Neue Konfigurationsversion speichern
+         * @description Sofort wirksame Gruppen übernimmt eine laufende Sitzung automatisch.
+         */
+        put: operations["control_profile_configuration_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/continue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Angehaltenen Encoder innerhalb derselben Sendung fortsetzen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_continue_encoder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/duplicate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Profil mit eigener Konfiguration kopieren (ohne Zeitpläne und Freigaben)
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_profile_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Konfiguration ohne Zugangsdaten und Ziel exportieren
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_profile_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/go-live/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vorbereitete Sendung live schalten
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_go_live"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/grants/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Freigaben
+         * @description Freigaben je Benutzer; nur für Administratoren.
+         */
+        get: operations["control_profile_grants"];
+        /**
+         * Freigaben ersetzen
+         * @description Freigaben je Benutzer; nur für Administratoren.
+         */
+        put: operations["control_profile_grants_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/live/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Wartungsbild und Rotation; wirkt sofort
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        patch: operations["control_live"];
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encoder anhalten; die externe Sendung bleibt offen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_pause_encoder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/preview/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vorschau: Anzeigestand
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_preview_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/preview/features/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vorschau: Karte zum Anzeigestand
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_preview_features"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/preview/state/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vorschau: Anzeigeeinstellungen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_preview_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/readiness/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Voraussetzungen eines Starts
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/restart/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Browser und Encoder innerhalb derselben Sitzung neu starten
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_restart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/revisions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letzte 50 Konfigurationsversionen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_profile_revisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/revisions/{number}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ältere Version als neue Version speichern
+         * @description Bereits ausgeführte externe Aktionen werden dadurch nicht rückgängig.
+         */
+        post: operations["control_profile_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letzte 30 Sitzungen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/schedules/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zeitpläne eines Profils
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_schedules"];
+        put?: never;
+        /**
+         * Zeitplan anlegen (zunächst inaktiv)
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_schedule_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/schedules/{schedule_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Zeitplan ändern; eine bestehende Freigabe entfällt
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        put: operations["control_schedule_update"];
+        post?: never;
+        /**
+         * Zeitplan löschen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        delete: operations["control_schedule_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/schedules/{schedule_id}/enable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zeitplan freigeben oder abschalten
+         * @description Freigegebene externe Termine starten ohne weitere Rückfrage.
+         */
+        post: operations["control_schedule_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sitzung starten (asynchron)
+         * @description Externe Sendungen verlangen das Recht zum Senden und eine Bestätigung.
+         */
+        post: operations["control_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/stop/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sitzung dauerhaft beenden (asynchron)
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/youtube/broadcasts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vorhandene geplante Sendungen des Kanals
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        get: operations["control_youtube_upcoming"];
+        put?: never;
+        /**
+         * Vorhandene Sendung für den nächsten Start auswählen oder abwählen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_youtube_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/youtube/metadata/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gespeicherte Metadaten in die laufende Sendung übertragen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_youtube_metadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/{profile_id}/youtube/recheck/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ungeklärten Zustand der letzten Sendung erneut abgleichen
+         * @description Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+         */
+        post: operations["control_youtube_recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/profiles/import/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exportiertes Profil als neues Profil anlegen */
+        post: operations["control_profile_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/retention/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aufbewahrungsrichtlinie */
+        get: operations["control_retention"];
+        /** Fristen ändern; eine Verkürzung nimmt die Freigabe zurück */
+        put: operations["control_retention_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/retention/activate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Löschung nach geprüftem Probelauf freigeben */
+        post: operations["control_retention_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/retention/deactivate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Löschung sofort anhalten */
+        post: operations["control_retention_deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/retention/dry-run/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Löschumfang berechnen, ohne etwas zu löschen
+         * @description Mit values werden noch nicht gespeicherte Fristen durchgerechnet.
+         */
+        post: operations["control_retention_dry_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/runs/{run_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sitzung mit Protokoll */
+        get: operations["control_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/runs/{run_id}/image/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jüngstes Standbild des gesendeten Bildschirms */
+        get: operations["control_run_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/schedules/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Alle Zeitpläne anhalten oder fortsetzen */
+        post: operations["control_schedules_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/session/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anmeldestand und CSRF-Token */
+        get: operations["control_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/setup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Einrichtung und Bereitschaft */
+        get: operations["control_setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/sources/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datenquellen */
+        get: operations["control_sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/sources/{slug}/enable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importe anhalten oder fortsetzen; laufende Streams zeigen dann alternde Werte */
+        post: operations["control_source_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/sources/{slug}/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Letzte 50 Importläufe */
+        get: operations["control_import_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/sources/{slug}/sync/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import einreihen; das gemeinsame Abrufbudget gilt weiter */
+        post: operations["control_source_sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/system/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System und Prozesse */
+        get: operations["control_system"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/system/backup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sicherung anfordern
+         * @description Ausgeführt wird sie vom eigenen Sicherungsdienst.
+         */
+        post: operations["control_backup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/system/notify-test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Testmeldung über alle eingerichteten Wege senden */
+        post: operations["control_notify_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/system/parallel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Höchstzahl gleichzeitiger Streams */
+        put: operations["control_parallel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** YouTube-Anbindung */
+        get: operations["control_youtube"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/connect/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Autorisierung bei Google beginnen */
+        post: operations["control_youtube_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/connections/{connection_id}/disconnect/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zugriff widerrufen und lokale YouTube-Daten löschen
+         * @description Videos und Sendungen auf YouTube bleiben unverändert.
+         */
+        post: operations["control_youtube_disconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/connections/{connection_id}/live-access/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Livestream-Freischaltung des Kanals lesend prüfen
+         * @description Legt keine Sendung an und startet nichts.
+         */
+        post: operations["control_youtube_live_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/connections/{connection_id}/public/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Öffentliche Sendungen eines Kanals freigeben oder sperren
+         * @description Gilt zusätzlich zur Sendesperre. Neu verbundene Kanäle sind gesperrt.
+         */
+        post: operations["control_youtube_public"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/youtube/connections/{connection_id}/writes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Externe Sendungen für einen Kanal freigeben oder sperren */
+        post: operations["control_youtube_writes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboards/": {
         parameters: {
             query?: never;
@@ -101,7 +1244,7 @@ export interface paths {
         };
         /**
          * Stunden- oder Tageswerte einer Wasserstandsreihe
-         * @description min/max/mean/first/last und Abdeckung je Gruppe, höchstens 365 Tage. Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen.
+         * @description min/max/mean/first/last und Abdeckung je Gruppe, höchstens 365 Tage. Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen. condensed kennzeichnet gespeicherte Verdichtungen älterer, gelöschter Messwerte; deren Tage sind Kalendertage in Europe/Berlin.
          */
         get: operations["timeseries_aggregates"];
         put?: never;
@@ -153,6 +1296,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActionRequest: {
+            /** @description Vom Client je Absicht erzeugt. Wiederholungen wirken nicht erneut. */
+            key: string;
+        };
+        ActivateRequest: {
+            dry_run_id: number;
+            backup_confirmed: boolean;
+        };
         Aggregate: {
             /** Format: uuid */
             time_series_id: string;
@@ -164,6 +1315,99 @@ export interface components {
             readonly end: string;
             resolution: components["schemas"]["ResolutionEnum"];
             results: components["schemas"]["Bucket"][];
+        };
+        Alert: {
+            key: string;
+            text: string;
+            /** Format: date-time */
+            readonly opened_at: string;
+            /** Format: date-time */
+            readonly notified_at: string | null;
+            /** @description false: nur Anzeige, keine Meldung */
+            reportable: boolean;
+            delivery_error: string;
+        };
+        Allowed: {
+            configure: boolean;
+            operate: boolean;
+            broadcast: boolean;
+        };
+        ArchiveRequest: {
+            archived: boolean;
+        };
+        AssignRequest: {
+            broadcast_id: string | null;
+        };
+        AuditEvent: {
+            id: number;
+            /** Format: date-time */
+            readonly at: string;
+            username: string;
+            action: string;
+            object_label: string;
+            result: components["schemas"]["ResultEnum"];
+            result_label: string;
+            detail: string;
+            changes: {
+                [key: string]: unknown;
+            };
+        };
+        AuditList: {
+            results: components["schemas"]["AuditEvent"][];
+            next_before: number | null;
+        };
+        Authorization: {
+            authorization_url: string;
+        };
+        BackupRun: {
+            id: number;
+            state: components["schemas"]["BackupRunState"];
+            state_label: string;
+            /** Format: date-time */
+            readonly requested_at: string;
+            requested_by?: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            size_bytes: number | null;
+            /** Format: date-time */
+            readonly external_at: string | null;
+            /** Format: date-time */
+            readonly verified_at: string | null;
+            verified_from: string;
+            error: string;
+        };
+        /**
+         * @description * `requested` - angefordert
+         *     * `running` - läuft
+         *     * `succeeded` - erfolgreich
+         *     * `failed` - fehlgeschlagen
+         * @enum {string}
+         */
+        BackupRunState: "requested" | "running" | "succeeded" | "failed";
+        Backups: {
+            enabled: boolean;
+            /** @description Kopie außerhalb des Servers eingerichtet */
+            external: boolean;
+            time: string;
+            verify_days: number;
+            runs: components["schemas"]["BackupRun"][];
+        };
+        BroadcastPlan: {
+            channel: string | null;
+            test_provider: boolean;
+            /** @description verwendet eine bereits vorhandene Sendung */
+            existing: boolean;
+            title: string;
+            /** @description null bedeutet unbekannt */
+            privacy: string | null;
+            /** @description schaltet ohne weitere Rückfrage live */
+            goes_live: boolean;
+        };
+        Broker: {
+            reachable: boolean;
+            queued: {
+                [key: string]: number;
+            } | null;
         };
         Bucket: {
             /** Format: date-time */
@@ -180,6 +1424,22 @@ export interface components {
             last: string;
             count: number;
             expected: number | null;
+            condensed: boolean;
+        };
+        Budget: {
+            requests_per_minute: number;
+            max_concurrency: number;
+            /** Format: date-time */
+            readonly next_request_at: string | null;
+            /** Format: date-time */
+            readonly paused_until: string | null;
+        };
+        Capacity: {
+            runners_online: number;
+            total: number;
+            used: number;
+            queued: number;
+            limit: number;
         };
         Change: {
             /** Format: decimal */
@@ -192,6 +1452,88 @@ export interface components {
             /** Format: date-time */
             readonly to_measured_at: string;
             span_seconds: number;
+        };
+        /**
+         * @description * `ntfy` - ntfy
+         *     * `email` - email
+         * @enum {string}
+         */
+        ChannelsEnum: "ntfy" | "email";
+        Check: {
+            key: string;
+            label: string;
+            ok: boolean | null;
+            detail: string;
+            blocking: boolean;
+        };
+        Condensed: {
+            days: number;
+            /** Format: date */
+            oldest: string | null;
+            /** Format: date */
+            newest: string | null;
+            open_days: number;
+            failed_days: number;
+            deleted_days: number;
+        };
+        Configuration: {
+            revision: number;
+            overrides: {
+                [key: string]: unknown;
+            };
+            /** @description wirksame Werte ohne Abweichungen des Profils */
+            defaults: {
+                [key: string]: unknown;
+            };
+            effective: {
+                [key: string]: unknown;
+            };
+            effects: {
+                [key: string]: "immediate" | "renderer_restart" | "new_broadcast";
+            };
+            pending_effects: {
+                [key: string]: "immediate" | "renderer_restart" | "new_broadcast";
+            };
+        };
+        ConfigurationWriteRequest: {
+            expected_revision: number;
+            overrides: {
+                [key: string]: unknown;
+            };
+            /** @default  */
+            note: string;
+        };
+        ConfirmRequest: {
+            password: string;
+        };
+        Connection: {
+            id: number;
+            channel_title: string;
+            channel_id: string;
+            status: components["schemas"]["ConnectionStatusEnum"];
+            status_detail: string;
+            writes_enabled: boolean;
+            public_enabled: boolean;
+            live_access: components["schemas"]["LiveAccessEnum"];
+            readonly live_detail: string;
+            /** Format: date-time */
+            readonly live_checked_at: string | null;
+            /** Format: date-time */
+            readonly connected_at: string;
+            /** Format: date-time */
+            readonly verified_at: string;
+        };
+        /**
+         * @description * `connected` - connected
+         *     * `reauth_required` - reauth_required
+         * @enum {string}
+         */
+        ConnectionStatusEnum: "connected" | "reauth_required";
+        Container: {
+            /** Format: double */
+            cpu_percent: number | null;
+            memory_bytes: number | null;
+            memory_limit: number | null;
         };
         Counts: {
             total: number;
@@ -206,6 +1548,17 @@ export interface components {
         Coverage: {
             count: number;
             expected: number | null;
+        };
+        Cursor: {
+            expected: number;
+            ready: number;
+            complete: boolean;
+            /** Format: date-time */
+            readonly oldest_until: string | null;
+            /** Format: date-time */
+            readonly newest_until: string | null;
+            with_error: number;
+            unit_conflicts: number;
         };
         Dashboard: {
             snapshot_id: string;
@@ -243,12 +1596,73 @@ export interface components {
             description: string;
             path: string;
         };
+        DataFreshness: {
+            stations: number;
+            fresh: number;
+            /** Format: date-time */
+            readonly newest_measured_at: string | null;
+            age_seconds: number | null;
+            /** Format: date-time */
+            readonly last_import_at: string | null;
+        };
         /**
          * @description * `live` - live
          *     * `demo` - demo
          * @enum {string}
          */
         DataModeEnum: "live" | "demo";
+        DataSource: {
+            slug: string;
+            name: string;
+            is_demo: boolean;
+            enabled: boolean;
+            importable: boolean;
+            blocked_reason: string;
+            documentation_url: string;
+            license_name: string;
+            fresh: number;
+            stale: number;
+            unknown: number;
+            freshness_rule: string;
+            jobs: components["schemas"]["ImportJob"][];
+            cursor: components["schemas"]["Cursor"];
+            budget: components["schemas"]["Budget"];
+            gaps: components["schemas"]["Gap"][];
+            gap_count: number;
+        };
+        DataSummary: {
+            system_state: components["schemas"]["SystemStateEnum"];
+            source_enabled: boolean;
+            stations: number;
+            /** @description Schätzung von PostgreSQL */
+            measurement_rows: number | null;
+            imports_24h: components["schemas"]["ImportCounts"];
+            /** Format: date-time */
+            readonly last_import_at: string | null;
+        };
+        Database: {
+            total_bytes: number;
+            tables: {
+                [key: string]: components["schemas"]["Table"];
+            };
+        };
+        /**
+         * @description * `stopped` - aus
+         *     * `running` - an
+         * @enum {string}
+         */
+        DesiredStateEnum: "stopped" | "running";
+        Disconnect: {
+            revoked: boolean;
+            detail: string;
+        };
+        DryRunRequest: {
+            values?: components["schemas"]["PolicyValuesRequest"];
+        };
+        EmergencyStop: {
+            stopped: string[];
+            schedules_paused: boolean;
+        };
         Error: {
             code: string;
             detail: string;
@@ -257,6 +1671,22 @@ export interface components {
             };
             request_id: string | null;
         };
+        Event: {
+            /** Format: date-time */
+            readonly at: string;
+            level: components["schemas"]["LevelEnum"];
+            source: string;
+            message: string;
+        };
+        /**
+         * @description * `pending` - pending
+         *     * `open` - open
+         *     * `closed` - closed
+         *     * `unused` - unused
+         *     * `unknown` - unknown
+         * @enum {string}
+         */
+        ExternalEnum: "pending" | "open" | "closed" | "unused" | "unknown";
         Feature: {
             type: components["schemas"]["FeatureTypeEnum"];
             /** Format: uuid */
@@ -313,28 +1743,163 @@ export interface components {
             references: components["schemas"]["Reference"][];
         };
         /**
+         * @description * `datenstream-profile-1` - datenstream-profile-1
+         * @enum {string}
+         */
+        FormatEnum: "datenstream-profile-1";
+        /**
          * @description * `fresh` - fresh
          *     * `stale` - stale
          *     * `unknown` - unknown
          * @enum {string}
          */
         FreshnessEnum: "fresh" | "stale" | "unknown";
+        Gap: {
+            station: string;
+            /** Format: date-time */
+            readonly start: string;
+            /** Format: date-time */
+            readonly end: string;
+        };
+        Grant: {
+            username: string;
+            /** @default false */
+            configure: boolean;
+            /** @default false */
+            operate: boolean;
+            /** @default false */
+            broadcast: boolean;
+        };
+        GrantList: {
+            grants: components["schemas"]["Grant"][];
+        };
+        GrantListRequest: {
+            grants: components["schemas"]["GrantRequest"][];
+        };
+        GrantRequest: {
+            username: string;
+            /** @default false */
+            configure: boolean;
+            /** @default false */
+            operate: boolean;
+            /** @default false */
+            broadcast: boolean;
+        };
+        Growth: {
+            bytes_per_day: number | null;
+            bytes_in_365_days: number | null;
+            /** Format: double */
+            basis_days: number;
+            samples: number;
+            method: string;
+        };
+        HealthIssue: {
+            severity: string;
+            reason: string;
+        };
+        Heartbeat: {
+            /** Format: date-time */
+            readonly at: string | null;
+            ok: boolean;
+        };
+        Heartbeats: {
+            beat: components["schemas"]["Heartbeat"];
+            worker: components["schemas"]["Heartbeat"];
+            control_worker: components["schemas"]["Heartbeat"];
+        };
         HistoryCoverage: {
             expected: number;
             /** @description Reihen mit mindestens 24 h Abgleich */
             ready: number;
             complete: boolean;
         };
+        Host: {
+            /** Format: double */
+            uptime_seconds: number | null;
+            cpu_count: number | null;
+            /** Format: double */
+            load_1m: number | null;
+            memory_total: number | null;
+            memory_available: number | null;
+            disk_total: number | null;
+            disk_free: number | null;
+        };
+        ImportCounts: {
+            total: number;
+            failed: number;
+            partial: number;
+            running: number;
+        };
+        ImportError: {
+            subject: string;
+            message: string;
+        };
+        ImportJob: {
+            job: components["schemas"]["JobEnum"];
+            label: string;
+            state: components["schemas"]["JobStateEnum"];
+            running: boolean;
+            interval_seconds: number;
+            /** Format: date-time */
+            readonly last_success_at: string | null;
+            /** Format: date-time */
+            readonly next_due_at: string | null;
+        };
+        ImportRun: {
+            id: number;
+            job: string;
+            job_label: string;
+            status: components["schemas"]["ImportRunStatusEnum"];
+            status_label: string;
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            /** Format: double */
+            duration_seconds: number | null;
+            counts: {
+                [key: string]: number;
+            };
+            error_count: number;
+            errors: components["schemas"]["ImportError"][];
+        };
+        ImportRunList: {
+            results: components["schemas"]["ImportRun"][];
+        };
+        /**
+         * @description * `running` - running
+         *     * `succeeded` - succeeded
+         *     * `partial` - partial
+         *     * `failed` - failed
+         *     * `interrupted` - interrupted
+         * @enum {string}
+         */
+        ImportRunStatusEnum: "running" | "succeeded" | "partial" | "failed" | "interrupted";
         Imports: {
             catalog: components["schemas"]["JobState"];
             current: components["schemas"]["JobState"];
             history: components["schemas"]["JobState"];
         };
+        /**
+         * @description * `catalog` - catalog
+         *     * `current` - current
+         *     * `history` - history
+         * @enum {string}
+         */
+        JobEnum: "catalog" | "current" | "history";
         JobState: {
-            state: components["schemas"]["StateEnum"];
+            state: components["schemas"]["JobStateEnum"];
             /** Format: date-time */
             readonly last_success_at: string | null;
         };
+        /**
+         * @description * `ok` - ok
+         *     * `delayed` - delayed
+         *     * `failing` - failing
+         *     * `never` - never
+         * @enum {string}
+         */
+        JobStateEnum: "ok" | "delayed" | "failing" | "never";
         Level: {
             /** Format: uuid */
             time_series_id: string;
@@ -365,6 +1930,25 @@ export interface components {
             source_comment: string | null;
             equidistance_minutes: number | null;
         };
+        /**
+         * @description * `info` - info
+         *     * `warning` - warning
+         *     * `error` - error
+         * @enum {string}
+         */
+        LevelEnum: "info" | "warning" | "error";
+        /**
+         * @description * `unknown` - unknown
+         *     * `available` - available
+         *     * `not_enabled` - not_enabled
+         *     * `blocked` - blocked
+         * @enum {string}
+         */
+        LiveAccessEnum: "unknown" | "available" | "not_enabled" | "blocked";
+        LoginRequest: {
+            username: string;
+            password: string;
+        };
         Measurement: {
             /** Format: date-time */
             readonly measured_at: string;
@@ -381,6 +1965,11 @@ export interface components {
             /** Format: date-time */
             readonly end: string;
             equidistance_minutes: number | null;
+            /**
+             * Format: date-time
+             * @description Rohwerte vor diesem Zeitpunkt wurden planmäßig verdichtet und sind nur noch als Stunden- oder Tageswerte abrufbar. Keine Lücke der Quelle.
+             */
+            readonly condensed_before: string | null;
             /** @description gesamtes Zeitfenster, nicht nur diese Seite */
             coverage: components["schemas"]["Coverage"];
             /** Format: uri */
@@ -388,6 +1977,78 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["Measurement"][];
+        };
+        Module: {
+            key: string;
+            title: string;
+            description: string;
+            is_test: boolean;
+        };
+        NewProfileRequest: {
+            name: string;
+            slug: string;
+        };
+        Notifications: {
+            channels: components["schemas"]["ChannelsEnum"][];
+            /** @description Lebenszeichen an eine externe Überwachung */
+            heartbeat: boolean;
+            /**
+             * Format: date-time
+             * @description Zuletzt angenommen
+             */
+            readonly heartbeat_at: string | null;
+            last_test: components["schemas"]["NotifyResult"] | null;
+            alerts: components["schemas"]["Alert"][];
+        };
+        NotifyResult: {
+            /** Format: date-time */
+            readonly at: string;
+            error: string;
+        };
+        Occurrence: {
+            /** Format: date-time */
+            readonly starts_at: string;
+            state: string;
+            detail: string;
+        };
+        Operation: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            state: components["schemas"]["OperationState"];
+            detail: string;
+            /** Format: uuid */
+            run_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+        };
+        /**
+         * @description * `pending` - in Arbeit
+         *     * `succeeded` - erfolgreich
+         *     * `failed` - fehlgeschlagen
+         *     * `superseded` - überholt
+         * @enum {string}
+         */
+        OperationState: "pending" | "succeeded" | "failed" | "superseded";
+        Options: {
+            modules: components["schemas"]["Module"][];
+            targets: components["schemas"]["Target"][];
+            waters: string[];
+            defaults_revision: number;
+        };
+        Overview: {
+            /** Format: date-time */
+            readonly generated_at: string;
+            data_mode: components["schemas"]["DataModeEnum"];
+            streams: components["schemas"]["StreamCounts"];
+            capacity: components["schemas"]["Capacity"];
+            data: components["schemas"]["DataSummary"];
+            database_bytes: number;
+            schedules_paused: boolean;
+            warnings: components["schemas"]["Warning"][];
+            profiles: components["schemas"]["ProfileSummary"][];
         };
         PaginatedStationListItemList: {
             /** @example 123 */
@@ -404,6 +2065,26 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["StationListItem"][];
         };
+        ParallelRequest: {
+            max_parallel: number;
+        };
+        PatchedLiveControlRequest: {
+            maintenance?: boolean;
+            rotation_paused?: boolean;
+        };
+        PatchedProfileUpdateRequest: {
+            name?: string;
+            description?: string;
+            enabled?: boolean;
+            restricted?: boolean;
+            target_id?: number | null;
+        };
+        Pause: {
+            paused: boolean;
+        };
+        PauseRequest: {
+            paused: boolean;
+        };
         Point: {
             type: components["schemas"]["PointTypeEnum"];
             /** @description Länge, Breite */
@@ -414,6 +2095,142 @@ export interface components {
          * @enum {string}
          */
         PointTypeEnum: "Point";
+        PolicyValues: {
+            raw_days: number;
+            hourly_days: number;
+            daily_days: number;
+            import_days: number;
+            technical_days: number;
+            audit_days: number;
+            artifact_days: number;
+        };
+        PolicyValuesRequest: {
+            raw_days: number;
+            hourly_days: number;
+            daily_days: number;
+            import_days: number;
+            technical_days: number;
+            audit_days: number;
+            artifact_days: number;
+        };
+        PolicyWriteRequest: {
+            raw_days: number;
+            hourly_days: number;
+            daily_days: number;
+            import_days: number;
+            technical_days: number;
+            audit_days: number;
+            artifact_days: number;
+            expected_version: number;
+        };
+        ProfileCreateRequest: {
+            name: string;
+            slug: string;
+            module: string;
+            /** @default  */
+            description: string;
+            /** @default false */
+            restricted: boolean;
+        };
+        ProfileExport: {
+            format: components["schemas"]["FormatEnum"];
+            name: string;
+            slug: string;
+            /** @default  */
+            description: string;
+            module: string;
+            overrides: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileExportRequest: {
+            format: components["schemas"]["FormatEnum"];
+            name: string;
+            slug: string;
+            /** @default  */
+            description: string;
+            module: string;
+            overrides: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileList: {
+            results: components["schemas"]["ProfileSummary"][];
+        };
+        ProfileSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            description: string;
+            module: string;
+            module_title: string;
+            component: string;
+            source: string | null;
+            /** @description Titel in der Videoansicht */
+            title: string;
+            target: components["schemas"]["Target"] | null;
+            enabled: boolean;
+            archived: boolean;
+            restricted: boolean;
+            desired_state: components["schemas"]["DesiredStateEnum"];
+            /**
+             * @description Zusammenfassung; live nur mit bestätigtem Livezustand der Plattform
+             *
+             *     * `configured` - configured
+             *     * `ready` - ready
+             *     * `paused` - paused
+             *     * `unconfirmed` - unconfirmed
+             *     * `queued` - queued
+             *     * `preparing` - preparing
+             *     * `starting` - starting
+             *     * `local_test` - local_test
+             *     * `encoding` - encoding
+             *     * `preview` - preview
+             *     * `live` - live
+             *     * `stopping` - stopping
+             *     * `failed` - failed
+             *     * `authorization_required` - authorization_required
+             *     * `disabled` - disabled
+             */
+            status: components["schemas"]["ProfileSummaryStatusEnum"];
+            status_label: string;
+            maintenance: boolean;
+            rotation_paused: boolean;
+            revision: number;
+            data: components["schemas"]["DataFreshness"];
+            /** @description Aktive Sitzung */
+            run: components["schemas"]["Run"] | null;
+            /** @description Letzte beendete Sitzung */
+            last_run: components["schemas"]["Run"] | null;
+            pending_operation: components["schemas"]["Operation"] | null;
+            /** @description Gespeicherte Änderungen, die in der laufenden Sitzung noch nicht wirken */
+            pending_effects: {
+                [key: string]: "immediate" | "renderer_restart" | "new_broadcast";
+            };
+            /** Format: date-time */
+            readonly next_start_at: string | null;
+            allowed: components["schemas"]["Allowed"];
+        };
+        /**
+         * @description * `configured` - configured
+         *     * `ready` - ready
+         *     * `paused` - paused
+         *     * `unconfirmed` - unconfirmed
+         *     * `queued` - queued
+         *     * `preparing` - preparing
+         *     * `starting` - starting
+         *     * `local_test` - local_test
+         *     * `encoding` - encoding
+         *     * `preview` - preview
+         *     * `live` - live
+         *     * `stopping` - stopping
+         *     * `failed` - failed
+         *     * `authorization_required` - authorization_required
+         *     * `disabled` - disabled
+         * @enum {string}
+         */
+        ProfileSummaryStatusEnum: "configured" | "ready" | "paused" | "unconfirmed" | "queued" | "preparing" | "starting" | "local_test" | "encoding" | "preview" | "live" | "stopping" | "failed" | "authorization_required" | "disabled";
         /**
          * @description * `unverified` - unverified
          *     * `disturbed` - disturbed
@@ -422,6 +2239,19 @@ export interface components {
          * @enum {string}
          */
         QualityEnum: "unverified" | "disturbed" | "missing" | "unit_conflict";
+        Queued: {
+            queued: boolean;
+            detail: string;
+        };
+        Quota: {
+            /** @description lokal gezählte Schätzung */
+            used: number;
+            limit: number;
+            exhausted: boolean;
+            statistics_available: boolean;
+            polling_available: boolean;
+            control_available: boolean;
+        };
         RankingEntry: {
             station: components["schemas"]["Station"];
             level: components["schemas"]["Level"];
@@ -432,6 +2262,13 @@ export interface components {
             falling: components["schemas"]["RankingEntry"][];
             /** @description Tidepegel und Pegel mit ungeklärter Tide */
             tidal: components["schemas"]["RankingEntry"][];
+        };
+        Readiness: {
+            kind: components["schemas"]["RunKind"];
+            startable: boolean;
+            /** @description Was der Start auf der Plattform täte; null bei lokalen Tests */
+            plan: components["schemas"]["BroadcastPlan"] | null;
+            checks: components["schemas"]["Check"][];
         };
         Reference: {
             code: string;
@@ -464,6 +2301,234 @@ export interface components {
          * @enum {string}
          */
         ResolutionEnum: "hour" | "day";
+        /**
+         * @description * `ok` - ok
+         *     * `rejected` - rejected
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        ResultEnum: "ok" | "rejected" | "failed";
+        Retention: {
+            version: number;
+            values: components["schemas"]["PolicyValues"];
+            defaults: components["schemas"]["PolicyValues"];
+            active: boolean;
+            /** Format: date-time */
+            readonly activated_at: string | null;
+            activated_by: string | null;
+            /** Format: date-time */
+            readonly next_run_at: string;
+            condensed: components["schemas"]["Condensed"];
+            runs: components["schemas"]["RetentionRun"][];
+        };
+        RetentionRun: {
+            id: number;
+            kind: components["schemas"]["RetentionRunKind"];
+            kind_label: string;
+            state: components["schemas"]["RetentionRunState"];
+            state_label: string;
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            policy: {
+                [key: string]: number;
+            };
+            report: {
+                [key: string]: unknown;
+            };
+            error: string;
+        };
+        /**
+         * @description * `dry_run` - Probelauf
+         *     * `condense` - Verdichtung
+         *     * `execute` - Verdichtung und Löschung
+         * @enum {string}
+         */
+        RetentionRunKind: "dry_run" | "condense" | "execute";
+        /**
+         * @description * `running` - läuft
+         *     * `succeeded` - erfolgreich
+         *     * `partial` - noch nicht vollständig
+         *     * `failed` - fehlgeschlagen
+         * @enum {string}
+         */
+        RetentionRunState: "running" | "succeeded" | "partial" | "failed";
+        Revision: {
+            number: number;
+            note: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            created_by?: string | null;
+            changes: {
+                [key: string]: unknown;
+            };
+        };
+        RevisionList: {
+            results: components["schemas"]["Revision"][];
+        };
+        Run: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RunKind"];
+            state: components["schemas"]["RunState"];
+            state_label: string;
+            active: boolean;
+            trigger: string;
+            requested_by?: string | null;
+            start_revision: number;
+            applied_revision: number;
+            defaults_revision: number;
+            runner: string | null;
+            encoder_restarts: number;
+            encoder_paused: boolean;
+            resumes: number;
+            /** @description 0 oder laufende Nummer der Ersatzübertragung */
+            replacement: number;
+            /** Format: date-time */
+            readonly replace_at: string | null;
+            /** Format: date-time */
+            readonly live_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly ended_at: string | null;
+            /** Format: date-time */
+            readonly ends_at: string | null;
+            end_reason: string;
+            error: string;
+            metrics: {
+                [key: string]: number | null;
+            };
+            probe: {
+                [key: string]: unknown;
+            } | null;
+            readonly youtube: components["schemas"]["YouTubeState"] | null;
+        };
+        RunDetail: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RunKind"];
+            state: components["schemas"]["RunState"];
+            state_label: string;
+            active: boolean;
+            trigger: string;
+            requested_by?: string | null;
+            start_revision: number;
+            applied_revision: number;
+            defaults_revision: number;
+            runner: string | null;
+            encoder_restarts: number;
+            encoder_paused: boolean;
+            resumes: number;
+            /** @description 0 oder laufende Nummer der Ersatzübertragung */
+            replacement: number;
+            /** Format: date-time */
+            readonly replace_at: string | null;
+            /** Format: date-time */
+            readonly live_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly ended_at: string | null;
+            /** Format: date-time */
+            readonly ends_at: string | null;
+            end_reason: string;
+            error: string;
+            metrics: {
+                [key: string]: number | null;
+            };
+            probe: {
+                [key: string]: unknown;
+            } | null;
+            readonly youtube: components["schemas"]["YouTubeState"] | null;
+            /** Format: uuid */
+            profile_id: string;
+            config: {
+                [key: string]: unknown;
+            };
+            events: components["schemas"]["Event"][];
+        };
+        /**
+         * @description * `local_test` - lokaler Test
+         *     * `broadcast` - externe Sendung
+         * @enum {string}
+         */
+        RunKind: "local_test" | "broadcast";
+        RunList: {
+            results: components["schemas"]["Run"][];
+        };
+        /**
+         * @description * `preparing` - wird vorbereitet
+         *     * `queued` - wartet auf Runner
+         *     * `starting` - startet
+         *     * `running` - sendet Video
+         *     * `stopping` - stoppt
+         *     * `ended` - beendet
+         *     * `failed` - gestört
+         *     * `interrupted` - unterbrochen
+         * @enum {string}
+         */
+        RunState: "preparing" | "queued" | "starting" | "running" | "stopping" | "ended" | "failed" | "interrupted";
+        Runner: {
+            name: string;
+            online: boolean;
+            version: string;
+            capacity: number;
+            active_runs: number;
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly heartbeat_at: string;
+            metrics: {
+                [key: string]: number | null;
+            };
+        };
+        Schedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["RunKind"];
+            /** Format: date */
+            date: string | null;
+            weekdays: number[];
+            /** Format: time */
+            start_time: string;
+            duration_minutes: number;
+            enabled: boolean;
+            approved_by?: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            notice: string;
+            upcoming: string[];
+            history: components["schemas"]["Occurrence"][];
+        };
+        ScheduleEnableRequest: {
+            enabled: boolean;
+        };
+        ScheduleList: {
+            /** @description Alle Zeitpläne sind angehalten */
+            paused: boolean;
+            results: components["schemas"]["Schedule"][];
+        };
+        ScheduleWriteRequest: {
+            name: string;
+            kind: components["schemas"]["RunKind"];
+            /** Format: date */
+            date?: string | null;
+            /** @description 0 = Montag */
+            weekdays?: number[];
+            /**
+             * Format: time
+             * @description Uhrzeit in Europe/Berlin
+             */
+            start_time: string;
+            duration_minutes: number;
+        };
         Series: {
             /** Format: uuid */
             id: string;
@@ -484,6 +2549,33 @@ export interface components {
             } | null;
             references: components["schemas"]["Reference"][];
         };
+        Session: {
+            csrf_token: string;
+            csrf_header: string;
+            data_mode: components["schemas"]["DataModeEnum"];
+            version: string;
+            user: components["schemas"]["User"] | null;
+            /** Format: date-time */
+            readonly confirmed_until: string | null;
+        };
+        Setup: {
+            complete: boolean;
+            steps: components["schemas"]["SetupStep"][];
+        };
+        /**
+         * @description * `done` - done
+         *     * `open` - open
+         *     * `optional` - optional
+         * @enum {string}
+         */
+        SetupState: "done" | "open" | "optional";
+        SetupStep: {
+            key: string;
+            label: string;
+            state: components["schemas"]["SetupState"];
+            detail: string;
+            href: string;
+        };
         Source: {
             name: string;
             attribution: string;
@@ -491,14 +2583,17 @@ export interface components {
             license_name: string;
             license_url: string;
         };
-        /**
-         * @description * `ok` - ok
-         *     * `delayed` - delayed
-         *     * `failing` - failing
-         *     * `never` - never
-         * @enum {string}
-         */
-        StateEnum: "ok" | "delayed" | "failing" | "never";
+        SourceEnableRequest: {
+            enabled: boolean;
+        };
+        SourceList: {
+            results: components["schemas"]["DataSource"][];
+        };
+        StartRequest: {
+            /** @description Vom Client je Absicht erzeugt. Wiederholungen wirken nicht erneut. */
+            key: string;
+            kind: components["schemas"]["RunKind"];
+        };
         Station: {
             /** Format: uuid */
             id: string;
@@ -559,6 +2654,14 @@ export interface components {
             data_mode: components["schemas"]["DataModeEnum"];
             level: components["schemas"]["Level"] | null;
         };
+        StationOption: {
+            external_id: string;
+            name: string;
+            water: string | null;
+        };
+        StationOptions: {
+            results: components["schemas"]["StationOption"][];
+        };
         Status: {
             /** Format: date-time */
             readonly generated_at: string;
@@ -569,6 +2672,35 @@ export interface components {
             history: components["schemas"]["HistoryCoverage"];
             scheduler_alive: boolean;
         };
+        StreamCounts: {
+            configured: number;
+            active: number;
+            failed: number;
+            live: number;
+        };
+        SyncRequestRequest: {
+            job: components["schemas"]["JobEnum"];
+        };
+        System: {
+            /** Format: date-time */
+            readonly generated_at: string;
+            version: string;
+            host: components["schemas"]["Host"];
+            web_container: components["schemas"]["Container"];
+            worker_container: components["schemas"]["Container"] | null;
+            /** Format: date-time */
+            readonly worker_sampled_at: string | null;
+            database: components["schemas"]["Database"];
+            growth: components["schemas"]["Growth"];
+            broker: components["schemas"]["Broker"];
+            cache_ok: boolean;
+            heartbeats: components["schemas"]["Heartbeats"];
+            runners: components["schemas"]["Runner"][];
+            capacity: components["schemas"]["Capacity"];
+            backups: components["schemas"]["Backups"];
+            notifications: components["schemas"]["Notifications"];
+            warnings: components["schemas"]["Warning"][];
+        };
         /**
          * @description * `initial` - initial
          *     * `building` - building
@@ -577,6 +2709,22 @@ export interface components {
          * @enum {string}
          */
         SystemStateEnum: "initial" | "building" | "ok" | "degraded";
+        Table: {
+            table_bytes: number;
+            index_bytes: number;
+            rows_estimate: number | null;
+            dead_rows: number | null;
+        };
+        Target: {
+            id: number;
+            kind: components["schemas"]["TargetKindEnum"];
+            name: string;
+        };
+        /**
+         * @description * `youtube` - YouTube
+         * @enum {string}
+         */
+        TargetKindEnum: "youtube";
         /**
          * @description * `inland` - inland
          *     * `tidal` - tidal
@@ -589,6 +2737,63 @@ export interface components {
             steady: number;
             falling: number;
         };
+        Upcoming: {
+            id: string;
+            title: string;
+            scheduled_start: string | null;
+            privacy: string | null;
+            life_cycle: string | null;
+            /** @description Grund, warum sie nicht wählbar ist */
+            problem: string | null;
+        };
+        UpcomingList: {
+            /** @description bereits für den nächsten Start gewählt */
+            assigned: string | null;
+            results: components["schemas"]["Upcoming"][];
+        };
+        User: {
+            username: string;
+            role: string;
+            is_staff: boolean;
+            permissions: string[];
+        };
+        Warning: {
+            key: string;
+            text: string;
+        };
+        WritesRequest: {
+            enabled: boolean;
+        };
+        YouTube: {
+            test_provider: boolean;
+            configured: boolean;
+            missing_settings: string[];
+            redirect_uri: string;
+            scope: string;
+            connections: components["schemas"]["Connection"][];
+            quota: components["schemas"]["Quota"];
+        };
+        YouTubeState: {
+            test_provider: boolean;
+            channel: string | null;
+            broadcast_id: string | null;
+            watch_url: string | null;
+            studio_url: string | null;
+            adopted: boolean;
+            external: components["schemas"]["ExternalEnum"];
+            life_cycle: string | null;
+            privacy: string | null;
+            stream_status: string | null;
+            health: string | null;
+            health_issues: components["schemas"]["HealthIssue"][];
+            viewers: number | null;
+            /** Format: date-time */
+            readonly viewers_at: string | null;
+            /** Format: date-time */
+            readonly checked_at: string | null;
+            go_live_requested: boolean;
+            error: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -598,6 +2803,1547 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    control_audit: {
+        parameters: {
+            query?: {
+                /** @description Kennung der letzten Zeile */
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditList"];
+                };
+            };
+        };
+    };
+    control_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    control_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+        };
+    };
+    control_defaults_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+        };
+    };
+    control_emergency_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyStop"];
+                };
+            };
+        };
+    };
+    control_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    control_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    control_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+        };
+    };
+    control_station_options: {
+        parameters: {
+            query?: {
+                /** @description externe Kennungen, durch Komma getrennt */
+                ids?: string;
+                /** @description Teil des Namens */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationOptions"];
+                };
+            };
+        };
+    };
+    control_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    control_profiles: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileList"];
+                };
+            };
+        };
+    };
+    control_profile_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_profile_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_profile_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_profile_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+        };
+    };
+    control_profile_configuration_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+        };
+    };
+    control_continue_encoder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_profile_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProfileRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_profile_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileExport"];
+                };
+            };
+        };
+    };
+    control_go_live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_profile_grants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantList"];
+                };
+            };
+        };
+    };
+    control_profile_grants_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantListRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantList"];
+                };
+            };
+        };
+    };
+    control_live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLiveControlRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_pause_encoder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_preview_dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    control_preview_features: {
+        parameters: {
+            query?: {
+                snapshot?: string;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    control_preview_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    control_readiness: {
+        parameters: {
+            query?: {
+                kind?: "broadcast" | "local_test";
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    control_restart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_profile_revisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionList"];
+                };
+            };
+        };
+    };
+    control_profile_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+        };
+    };
+    control_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunList"];
+                };
+            };
+        };
+    };
+    control_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleList"];
+                };
+            };
+        };
+    };
+    control_schedule_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+        };
+    };
+    control_schedule_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+        };
+    };
+    control_schedule_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    control_schedule_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleEnableRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+        };
+    };
+    control_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    control_youtube_upcoming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingList"];
+                };
+            };
+        };
+    };
+    control_youtube_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingList"];
+                };
+            };
+        };
+    };
+    control_youtube_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    control_youtube_recheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    control_profile_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileExportRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"];
+                };
+            };
+        };
+    };
+    control_retention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retention"];
+                };
+            };
+        };
+    };
+    control_retention_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retention"];
+                };
+            };
+        };
+    };
+    control_retention_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retention"];
+                };
+            };
+        };
+    };
+    control_retention_deactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retention"];
+                };
+            };
+        };
+    };
+    control_retention_dry_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DryRunRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionRun"];
+                };
+            };
+        };
+    };
+    control_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+        };
+    };
+    control_run_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    control_schedules_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pause"];
+                };
+            };
+        };
+    };
+    control_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    control_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+        };
+    };
+    control_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceList"];
+                };
+            };
+        };
+    };
+    control_source_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceEnableRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataSource"];
+                };
+            };
+        };
+    };
+    control_import_runs: {
+        parameters: {
+            query?: {
+                /** @description nur mit Fehlern */
+                failed?: boolean;
+                job?: "catalog" | "current" | "history";
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRunList"];
+                };
+            };
+        };
+    };
+    control_source_sync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
+                };
+            };
+        };
+    };
+    control_system: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
+                };
+            };
+        };
+    };
+    control_backup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backups"];
+                };
+            };
+        };
+    };
+    control_notify_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+        };
+    };
+    control_parallel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParallelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+        };
+    };
+    control_youtube: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
+                };
+            };
+        };
+    };
+    control_youtube_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Authorization"];
+                };
+            };
+        };
+    };
+    control_youtube_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Disconnect"];
+                };
+            };
+        };
+    };
+    control_youtube_live_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
+                };
+            };
+        };
+    };
+    control_youtube_public: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WritesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
+                };
+            };
+        };
+    };
+    control_youtube_writes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WritesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTube"];
+                };
+            };
+        };
+    };
     dashboards_list: {
         parameters: {
             query?: never;

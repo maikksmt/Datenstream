@@ -27,6 +27,8 @@ Ein Konto für die Verwaltung legt `make superuser` an; Standardzugänge gibt es
 | `frontend` | Vite, leitet `/api`, `/admin`, `/static` und `/health` weiter | `127.0.0.1:8080` |
 | `web` | Django | `127.0.0.1:8000` |
 | `worker`, `beat` | Importe und Zeitplan, genau ein Beat | intern |
+| `control-worker` | Zeitpläne, YouTube-Abgleich, Meldungen | intern |
+| `runner`, `stage`, `rtmp-sink` | Browser und Encoder, Videoansicht, lokales Testziel | intern |
 | `db`, `redis` | PostgreSQL/PostGIS, Broker und Cache | intern |
 
 Ports lassen sich in `.env` ändern: `LOCAL_HTTP_PORT`, `LOCAL_API_PORT`. `compose.yaml`
@@ -56,6 +58,10 @@ Ohne `--focus`, `--station` oder `--limit` fragt der Backfill alle 739 Reihen ei
 
 `make demo-up` startet ein getrenntes Compose-Projekt mit eigener Datenbank, fiktiven
 Stationen und fester Uhr auf <http://localhost:8081>. Live-Importe sind dort gesperrt.
+
+Die Demo enthält zwei Streamprofile und einen YouTube-Simulator. Ein Konto dafür:
+`docker compose -p datenstream-demo … exec web python manage.py set_control_account NAME --role Administrator`;
+`make e2e` und `make stream-smoke` legen sich ihres selbst an.
 
 ## Stoppen, Sichern, Aufräumen
 
