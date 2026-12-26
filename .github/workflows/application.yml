@@ -211,6 +211,7 @@ jobs:
             -keyout "/etc/letsencrypt/live/$SITE/privkey.pem" -out "/etc/letsencrypt/live/$SITE/fullchain.pem"
           sudo cp "/etc/letsencrypt/live/$SITE/fullchain.pem" /tmp/site.crt
           sudo chmod a+r /tmp/site.crt
+          getfacl -p /home
           sudo iptables-save | grep -v '^[#:]' | sort > /tmp/firewall.before
           systemctl show nginx -p MainPID -p NRestarts > /tmp/nginx.before
       - name: Account, limits and rootless Docker

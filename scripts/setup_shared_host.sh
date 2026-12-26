@@ -85,6 +85,8 @@ EOF
     say "Benutzer $account ohne sudo anlegen"
     id "$account" > /dev/null 2>&1 || useradd --create-home --shell /bin/bash "$account"
     uid=$(id -u "$account")
+    # Von /home geerbte Zugriffsregeln für andere Konten kann Docker hier nicht abbilden.
+    if command -v setfacl > /dev/null; then setfacl --remove-all "/home/$account"; fi
     chmod 750 "/home/$account"
     install -d -m 700 -o "$account" -g "$account" "/home/$account/.ssh"
     keys=/home/$account/.ssh/authorized_keys
