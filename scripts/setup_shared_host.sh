@@ -4,7 +4,7 @@
 #
 #   setup_shared_host.sh pruefen                    nur ansehen, nichts ändern
 #   setup_shared_host.sh konto 'ssh-ed25519 AAAA…'  Benutzer, Obergrenzen, Docker ohne Root-Rechte
-#   setup_shared_host.sh webseite HOST E-MAIL       eigene nginx-Seite mit Zertifikat
+#   setup_shared_host.sh webseite HOST E-MAIL       eigene nginx-Seite mit Zertifikat und Passwort
 #
 # Vorhandene Benutzer, Dienste, nginx-Dateien und Firewall-Regeln werden nicht verändert.
 set -eu
@@ -17,6 +17,7 @@ packages="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-comp
     docker-ce-rootless-extras uidmap slirp4netns dbus-user-session git python3"
 site=/etc/nginx/sites-available/zz-datenstream.conf
 link=/etc/nginx/sites-enabled/zz-datenstream.conf
+passwords=/etc/nginx/datenstream.htpasswd
 
 export DEBIAN_FRONTEND=noninteractive
 # Ubuntu startet nach einer Installation sonst von sich aus fremde Dienste neu.
@@ -135,7 +136,7 @@ EOF
     as_account systemctl --user enable --now docker.service
     as_account docker info --format '{{.SecurityOptions}}' | grep -q rootless ||
         fail "Docker läuft nicht ohne Root-Rechte."
-    say "Fertig. Weiter als $account: docs/DEPLOYMENT_SHARED.md, Abschnitt 3"
+    say "Fertig. Weiter als $account: docs/DEPLOYMENT_SHARED.md, Abschnitt 2"
 }
 
 write_site() {
@@ -157,8 +158,21 @@ server {
     ssl_certificate /etc/letsencrypt/live/$host/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$host/privkey.pem;
     access_log off;
+    # Vor der Anmeldung von Datenstream: Fremde sehen nicht einmal die Anmeldeseite.
+    auth_basic "Datenstream";
+    auth_basic_user_file $passwords;
+    # Nur „bereit“ oder „nicht bereit“, für die Überwachung von außen.
+    location = /health/ready/ {
+        auth_basic off;
+        proxy_pass http://127.0.0.1:$port;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
     location / {
         proxy_pass http://127.0.0.1:$port;
+        # Das vorgeschaltete Passwort geht Datenstream nichts an.
+        proxy_set_header Authorization "";
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         # Ersetzt Angaben des Aufrufers, statt sie zu ergänzen.
@@ -180,6 +194,17 @@ enable_site() {
         fail "Die Konfiguration ist ungültig. Die eigene Seite ist wieder abgeschaltet, nginx lief unverändert weiter."
     fi
     systemctl reload nginx
+}
+
+# Erzeugt das vorgeschaltete Passwort einmal; angezeigt wird es nur hier.
+create_password() {
+    [ ! -s "$passwords" ] || return 0
+    password=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24) || :
+    [ "${#password}" -eq 24 ] || fail "Das Passwort konnte nicht erzeugt werden."
+    group=$(awk '$1 == "user" { gsub(";", ""); print $2; exit }' /etc/nginx/nginx.conf)
+    (umask 077 && printf '%s:%s\n' "$account" "$(printf '%s' "$password" | openssl passwd -6 -stdin)" > "$passwords")
+    chown "root:${group:-www-data}" "$passwords"
+    chmod 640 "$passwords"
 }
 
 certificate() { openssl x509 -noout -fingerprint -sha256 2> /dev/null; }
@@ -230,6 +255,8 @@ setup_site() {
             fail "Kein Zertifikat erhalten. Zeigt $host schon auf diesen Server?"
     fi
     say "HTTPS-Seite für $host einschalten"
+    password=
+    create_password
     write_site https
     enable_site
     if ! site_answers; then
@@ -238,6 +265,12 @@ setup_site() {
         fail "Die Seite antwortet nicht mit ihrem Zertifikat und ist wieder abgeschaltet. Hinweise: journalctl -u nginx, /var/log/nginx/error.log"
     fi
     say "Fertig: https://$host leitet an 127.0.0.1:$port weiter."
+    if [ -n "$password" ]; then
+        say "Vorgeschaltete Abfrage: Benutzer $account, Passwort $password"
+        say "Jetzt im Passwortmanager sichern, es wird nicht noch einmal angezeigt."
+    else
+        say "Das vorgeschaltete Passwort bleibt unverändert. Neu erzeugen: $passwords löschen und wiederholen."
+    fi
 }
 
 main() {

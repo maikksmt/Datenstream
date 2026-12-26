@@ -223,37 +223,32 @@ jobs:
           sudo iptables-save | grep -v '^[#:]' | sort | diff /tmp/firewall.before -
           systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
           test "$(sudo grep -c . /home/datenstream/.ssh/authorized_keys)" = 1
-          ! id -nG datenstream | grep -qwE 'sudo|docker|adm'
-          ! systemctl is-active docker.service
+          if id -nG datenstream | grep -qwE 'sudo|docker|adm'; then exit 1; fi
+          if systemctl is-active docker.service; then exit 1; fi
           sudo cp -r . /home/datenstream/Datenstream
           sudo chown -R datenstream:datenstream /home/datenstream/Datenstream
-      - name: Production stack behind nginx
+      # So läuft es auf einem Server ohne Domain: kein öffentlicher Port, nginx unberührt.
+      - name: Production stack through an SSH tunnel
         run: |
-          # 127.0.0.2:443 gehört dem Runner, deshalb scheitert Port 443 auf allen Adressen erst
-          # beim Neuladen. Das Skript muss das bemerken und die Seite zurücknehmen.
-          if sudo ss -ltnH 'sport = :443' | grep -q .; then
-            ! sudo scripts/setup_shared_host.sh webseite "$SITE"
-            test ! -e /etc/nginx/sites-enabled/zz-datenstream.conf
-            test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
-          fi
-          sudo HTTPS_LISTEN=127.0.0.1:443 scripts/setup_shared_host.sh webseite "$SITE"
           sudo -iu datenstream sh -eu <<'EOF'
           cd Datenstream
-          scripts/init-env.sh .env infrastructure/production.env.example
-          sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e 's/^TLS_EMAIL=.*/TLS_EMAIL=ci@example.invalid/' -e 's/^RELEASE=.*/RELEASE=ci/' .env
-          printf '%s\n' COMPOSE_FILE=compose.yaml:compose.production.yaml:compose.shared.yaml PEGELONLINE_ENABLED=false >> .env
+          scripts/init-tunnel.sh
+          echo PEGELONLINE_ENABLED=false >> .env
           docker compose up -d --build --wait --wait-timeout 300
+          docker compose exec -T -e CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 web python manage.py set_control_account ci-admin --role Administrator
           EOF
-          get() { curl --silent --show-error --cacert /tmp/site.crt --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
-          for path in / /control/ /dashboards/pegel/ /health/ready/ /admin/login/; do
-            echo "$path"; test "$(get "https://$SITE$path")" = 200
+          sudo cat /home/datenstream/Datenstream/secrets/tls/localhost.crt > /tmp/tunnel.crt
+          if sudo ss -ltnH | awk '{ print $4 }' | grep -E ':(8090|5432|6379|8000)$' | grep -v '^127\.0\.0\.1:'; then exit 1; fi
+          ssh -i /tmp/key -o StrictHostKeyChecking=accept-new -o ExitOnForwardFailure=yes -f -N \
+            -L 18090:127.0.0.1:8090 datenstream@localhost
+          for path in / /control/ /health/ready/ /admin/login/; do
+            echo "$path"; curl -fsS --cacert /tmp/tunnel.crt -o /dev/null "https://localhost:18090$path"
           done
-          test "$(get "https://$SITE/internal/runner/sync/")" = 404
-          test "$(get "http://$SITE/")" = 308
-          # Von außen lauscht nur nginx.
-          ! sudo ss -ltnH | awk '{ print $4 }' | grep -E ':(8090|5432|6379|8000)$' | grep -v '^127\.0\.0\.1:'
-          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
-          test "$(curl -s -H 'Host: unbekannt.example.org' http://127.0.0.1/)" = nachbar
+          test "$(curl -s --cacert /tmp/tunnel.crt -o /dev/null -w '%{http_code}' https://localhost:18090/internal/runner/sync/)" = 404
+          # Anmeldung, Start und Stop eines lokalen Tests über HTTPS.
+          CONTROL_USER=ci-admin CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 SSL_CERT_FILE=/tmp/tunnel.crt \
+            python3 scripts/stream_smoke.py --base https://localhost:8090 --seconds 10 pegel-deutschland
+          systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
       - name: Limits apply to all containers
         run: |
           slice="user-$(id -u datenstream).slice"
@@ -262,13 +257,47 @@ jobs:
           test "$(systemctl show "$slice" -p MemoryMax --value)" != infinity
           sudo -iu datenstream sh -c 'docker info --format "{{.CgroupDriver}} {{.SecurityOptions}}"; cat /proc/$(docker inspect -f "{{.State.Pid}}" datenstream-runner-1)/cgroup' | tee /tmp/cgroup
           grep -q "$slice" /tmp/cgroup
-      - name: Local 1080p stream within the limits
+      - name: Production stack behind nginx
         run: |
+          # 127.0.0.2:443 gehört dem Runner, deshalb scheitert Port 443 auf allen Adressen erst
+          # beim Neuladen. Das Skript muss das bemerken und die Seite zurücknehmen.
+          if sudo ss -ltnH 'sport = :443' | grep -q .; then
+            if sudo scripts/setup_shared_host.sh webseite "$SITE"; then exit 1; fi
+            test ! -e /etc/nginx/sites-enabled/zz-datenstream.conf
+            test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+          fi
+          sudo HTTPS_LISTEN=127.0.0.1:443 scripts/setup_shared_host.sh webseite "$SITE" > /tmp/site.log
+          password=$(sed -n 's/.*Passwort \([A-Za-z0-9]\{24\}\)$/\1/p' /tmp/site.log)
+          test -n "$password"
+          # Ein zweiter Lauf ändert das Passwort nicht und zeigt es nicht noch einmal.
+          sudo HTTPS_LISTEN=127.0.0.1:443 scripts/setup_shared_host.sh webseite "$SITE" > /tmp/site2.log
+          if grep -q "$password" /tmp/site2.log; then exit 1; fi
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e '/^PUBLIC_URL=/d' -e 's/compose.tunnel.yaml/compose.shared.yaml/' .env
+          docker compose up -d --wait --wait-timeout 300
+          EOF
+          get() { curl --silent --show-error --cacert /tmp/site.crt --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
+          for path in / /control/ /admin/login/ /api/control/session/; do
+            echo "$path"
+            test "$(get "https://$SITE$path")" = 401
+            test "$(get -u "datenstream:falsch" "https://$SITE$path")" = 401
+            test "$(get -u "datenstream:$password" "https://$SITE$path")" = 200
+          done
+          test "$(get "https://$SITE/health/ready/")" = 200
+          test "$(get -u "datenstream:$password" "https://$SITE/internal/runner/sync/")" = 404
+          test "$(get "http://$SITE/")" = 308
+          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+          test "$(curl -s -H 'Host: unbekannt.example.org' http://127.0.0.1/)" = nachbar
+      # Grenze eines Servers mit zwei Kernen, auch wenn der Runner mehr hat.
+      - name: Local 1080p stream within one and a half cores
+        run: |
+          sudo systemctl set-property --runtime "user-$(id -u datenstream).slice" CPUQuota=150%
           sudo -iu datenstream sh -eu <<'EOF'
           cd Datenstream
           docker compose down
           sed -i '/^COMPOSE_FILE=/d' .env
-          make stream-smoke
+          make stream-smoke PROFILES=pegel-deutschland
           EOF
           test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
       - name: Logs

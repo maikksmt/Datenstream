@@ -79,7 +79,7 @@ e2e: demo-up ## Browsertests gegen die Demo (benötigt Node und Playwright-Chrom
 		E2E_CONTROL_USER=e2e-admin E2E_CONTROL_PASSWORD="$$CONTROL_PASSWORD" npm run e2e -- --workers=1
 
 stream-smoke: demo-up ## Browser, Encoder und Aufnahme gegen das lokale Testziel prüfen
-	@$(DEMO_ACCOUNT) && CONTROL_USER=e2e-admin python3 scripts/stream_smoke.py --images artifacts/stream
+	@$(DEMO_ACCOUNT) && CONTROL_USER=e2e-admin python3 scripts/stream_smoke.py --images artifacts/stream $(PROFILES)
 
 api-types: init ## OpenAPI-Datei und TypeScript-Typen neu erzeugen (benötigt Node auf dem Host)
 	$(COMPOSE) run --rm --no-deps -T web python manage.py spectacular --validate --fail-on-warn > frontend/openapi.yaml

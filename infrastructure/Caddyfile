@@ -8,6 +8,8 @@
 }
 
 {$SITE_ADDRESS} {
+	# E-Mail für Let's Encrypt oder eigene Dateien für Zertifikat und Schlüssel.
+	tls {$TLS_ARGS}
 	encode zstd gzip
 
 	# Nur die Vorschau darf eingebettet werden, und nur vom eigenen Control Center.

@@ -31,7 +31,12 @@ class Api:
             f"{self.base}/api/control/{path}",
             data=None if body is None else json.dumps(body).encode(),
             method=method,
-            headers={"Content-Type": "application/json", "X-CSRFToken": self._csrf},
+            headers={
+                "Content-Type": "application/json",
+                "X-CSRFToken": self._csrf,
+                # Über HTTPS verlangt Django die Herkunft, wie Browser sie senden.
+                "Origin": self.base,
+            },
         )
         try:
             with self._opener.open(request, timeout=20) as response:
