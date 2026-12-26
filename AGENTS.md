@@ -6,8 +6,7 @@ Baue eine modulare Datenplattform mit Django und DRF. Erstes vollständig
 funktionsfähiges Modul: PEGELONLINE-Wasserstände. Ziel: lokal betreibbares,
 später auf Ubuntu deploybares Dashboard, das ohne Interaktion als Videoquelle
 funktioniert. Keine Verpflichtung zu GitHub Pages, Cloud-Diensten oder bezahlten
-Karten-APIs. Dieses Kit enthält noch keine Anwendung; der nachgewiesene Stand
-steht in [docs/PROGRESS.md](docs/PROGRESS.md).
+Karten-APIs. Der nachgewiesene Stand steht in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Vor jeder Änderung
 

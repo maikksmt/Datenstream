@@ -32,7 +32,10 @@ nicht erweitern, nur um autonom erscheinen zu können. Nutzerfreigaben respektie
 ```bash
 python3 scripts/validate_starter_kit.py
 python3 -m unittest discover -s tests/starter_kit -v
+make lint && make test            # Backend, benötigt Docker
+make frontend-test                # Frontend, benötigt Node
+make e2e                          # Browser gegen die Demo
 ```
 
-Weitere Befehle erst als vorhanden dokumentieren, wenn sie implementiert und
-geprüft sind. Das Starter-Kit nicht mit fertiger Anwendungsfunktionalität verwechseln.
+Nach API-Änderungen `make api-types` ausführen. Weitere Befehle erst als vorhanden
+dokumentieren, wenn sie implementiert und geprüft sind.
