@@ -246,9 +246,9 @@ jobs:
             echo "$path"; curl -fsS --cacert /tmp/tunnel.crt -o /dev/null "https://localhost:18090$path"
           done
           test "$(curl -s --cacert /tmp/tunnel.crt -o /dev/null -w '%{http_code}' https://localhost:18090/internal/runner/sync/)" = 404
-          # Anmeldung, Start und Stop eines lokalen Tests über HTTPS.
-          CONTROL_USER=ci-admin CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 SSL_CERT_FILE=/tmp/tunnel.crt \
-            python3 scripts/stream_smoke.py --base https://localhost:8090 --seconds 10 pegel-deutschland
+          # Anmeldung mit CSRF-Schutz über HTTPS. Ohne Messdaten startet hier kein Stream.
+          CONTROL_USER=ci-admin CONTROL_PASSWORD=nur-fuer-diesen-ci-lauf-4711 SSL_CERT_FILE=/tmp/tunnel.crt PYTHONPATH=scripts \
+            python3 -c 'from stream_smoke import Api; api = Api("https://localhost:8090"); api.login(); print(len(api.call("GET", "profiles/")["results"]), "Profile")'
           systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
       - name: Limits apply to all containers
         run: |
