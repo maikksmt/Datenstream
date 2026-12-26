@@ -37,6 +37,8 @@ urlpatterns = [
     path(f"{P}/start/", profiles.StartView.as_view()),
     path(f"{P}/stop/", profiles.StopView.as_view()),
     path(f"{P}/restart/", profiles.RestartView.as_view()),
+    path(f"{P}/pause/", profiles.PauseEncoderView.as_view()),
+    path(f"{P}/continue/", profiles.ContinueEncoderView.as_view()),
     path(f"{P}/go-live/", profiles.GoLiveView.as_view()),
     path(f"{P}/live/", profiles.LiveControlView.as_view()),
     path(f"{P}/runs/", profiles.RunListView.as_view()),
@@ -60,6 +62,7 @@ urlpatterns = [
     path("youtube/connect/", youtube.ConnectView.as_view()),
     path("youtube/callback/", youtube.CallbackView.as_view()),
     path(f"{C}/writes/", youtube.WritesView.as_view()),
+    path(f"{C}/public/", youtube.PublicView.as_view()),
     path(f"{C}/live-access/", youtube.LiveAccessView.as_view()),
     path(f"{C}/disconnect/", youtube.DisconnectView.as_view()),
 ]

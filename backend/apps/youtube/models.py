@@ -32,6 +32,11 @@ class YouTubeConnection(models.Model):
         default=False,
         help_text="Ohne Freigabe legt das System keine Sendungen an und schaltet nichts live.",
     )
+    public_enabled = models.BooleanField(
+        "Öffentliche Sendungen freigegeben",
+        default=False,
+        help_text="Ohne Freigabe sind nur private und nicht gelistete Sendungen möglich.",
+    )
     connected_at = models.DateTimeField("Verbunden")
     connected_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
@@ -112,6 +117,8 @@ class YouTubeBroadcast(models.Model):
     insert_started_at = models.DateTimeField(null=True, blank=True)
     requested_transition = models.CharField(max_length=10, blank=True)
     transition_at = models.DateTimeField(null=True, blank=True)
+    # Erster Versuch, die Sendung zu beenden; begrenzt das Warten auf die Bestätigung.
+    conclude_started_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(null=True, blank=True)
     error = models.CharField(max_length=300, blank=True)
@@ -138,6 +145,15 @@ class YouTubeAssignment(models.Model):
     connection = models.ForeignKey(YouTubeConnection, on_delete=models.CASCADE, related_name="+")
     broadcast_id = models.CharField(max_length=64)
     title = models.CharField(max_length=150)
+    # Bei der Auswahl angezeigte Sichtbarkeit; eine spätere Änderung verhindert den Start.
+    privacy = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "broadcast_id"], name="uniq_youtube_assignment"
+            )
+        ]
 
     def __str__(self):
         return self.title

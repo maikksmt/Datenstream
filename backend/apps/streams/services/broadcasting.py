@@ -18,6 +18,9 @@ class BroadcastProvider(Protocol):
     def checks(self, profile: StreamProfile, config: dict) -> list[Check]:
         """Voraussetzungen für eine externe Sendung."""
 
+    def plan(self, profile: StreamProfile, config: dict) -> dict:
+        """Titel, Sichtbarkeit und Live-Verhalten des nächsten Starts zur Bestätigung."""
+
     def begin(self, run: StreamRun) -> None:
         """Legt den lokalen Vorgang an. Ohne Netzwerkzugriff, in der Starttransaktion."""
 

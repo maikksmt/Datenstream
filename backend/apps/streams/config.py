@@ -93,7 +93,13 @@ class RecoverySerializer(serializers.Serializer):
     )
     resume_after_interruption = serializers.BooleanField(
         default=False,
-        help_text="Sitzung nach Ausfall des Runners fortsetzen, statt sie zu beenden.",
+        help_text="Dauerbetrieb: Sitzung nach einem Ausfall des Runners oder Servers fortsetzen, "
+        "statt sie zu beenden. Ein bewusster Stop bleibt bestehen.",
+    )
+    replace_lost_broadcast = serializers.BooleanField(
+        default=False,
+        help_text="Neue Sendung anlegen und live schalten, wenn eine Livesendung unerwartet endet, "
+        "auch bei einem Ende über YouTube Studio. Höchstens drei Ersatzübertragungen in 24 h.",
     )
 
 
@@ -200,6 +206,11 @@ def builtin(module: DashboardModule | None) -> dict:
 
 def effective(module: DashboardModule, defaults: dict, overrides: dict) -> dict:
     return _complete(merge(defaults, overrides), groups_for(module))
+
+
+def broadcast_of(defaults: dict, overrides: dict) -> dict:
+    """Wirksame Einstellungen der externen Sendung; auf sie bezieht sich jede Freigabe."""
+    return _complete(merge(defaults, overrides), {"broadcast": BroadcastSerializer})["broadcast"]
 
 
 def clean(module: DashboardModule | None, defaults: dict, overrides: dict) -> dict:

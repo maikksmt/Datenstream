@@ -1,5 +1,6 @@
 """Verdichtung und Löschung: geprüft, begrenzt, fortsetzbar und nur nach Freigabe."""
 
+import threading
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -306,3 +307,26 @@ def test_foreign_keys_cover_deleted_tables():
 )
 def test_daily_time_is_local(now, expected):
     assert policy.due(now) is expected
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_import_and_deletion_of_a_day_exclude_each_other(old_data):
+    """Der Import wartet auf eine begonnene Löschung, statt ihren alten Stand zu lesen."""
+    condense.condense_day(OLD)
+    moment = condense.bounds(OLD)[0]
+    result = {}
+
+    def importer():
+        with transaction.atomic():
+            result["closed"] = condense.note_changes([moment])
+        connection.close()
+
+    thread = threading.Thread(target=importer)
+    with transaction.atomic():
+        CondensedDay.objects.select_for_update().get(day=OLD)
+        thread.start()
+        thread.join(0.5)
+        assert thread.is_alive()
+        CondensedDay.objects.filter(day=OLD).update(deletion_started_at=NOW)
+    thread.join(5)
+    assert result["closed"] == {OLD}

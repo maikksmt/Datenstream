@@ -109,12 +109,16 @@ def _report(runner: Runner, data: dict, now) -> None:
             run.observed_epoch = data["epoch"]
             control._close_open(
                 run,
-                [StreamOperation.Kind.RESTART],
+                [StreamOperation.Kind.RESTART, StreamOperation.Kind.CONTINUE],
                 StreamOperation.State.SUCCEEDED,
                 "Encoder läuft wieder.",
             )
-    elif phase == "starting" and run.state == State.RUNNING:
+    elif phase in ("starting", "paused") and run.state == State.RUNNING:
         run.state = State.STARTING
+    if phase == "paused" and run.encoder_paused:
+        control._close_open(
+            run, [StreamOperation.Kind.PAUSE], StreamOperation.State.SUCCEEDED, "Encoder steht."
+        )
     run.error = (data["error"] or "")[:500]
     run.save()
 
@@ -161,7 +165,12 @@ def sync(data: dict) -> dict:
     )
     return {
         "runs": [
-            {"id": str(run.pk), "lease": str(run.lease), "epoch": run.encoder_epoch}
+            {
+                "id": str(run.pk),
+                "lease": str(run.lease),
+                "epoch": run.encoder_epoch,
+                "paused": run.encoder_paused,
+            }
             for run in wanted
         ],
         "lease_seconds": settings.STREAMING["LEASE_SECONDS"],

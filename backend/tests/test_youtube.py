@@ -522,3 +522,240 @@ def test_key_rotation_keeps_credentials_readable(connection, settings):
     settings.CREDENTIALS_KEYS = settings.CREDENTIALS_KEYS[:1]
     connection.refresh_from_db()
     assert crypto.decrypt(connection.refresh_token) == before
+
+
+# --- Schutz vor ungewollter Veröffentlichung ----------------------------------------
+
+
+def existing_broadcast(session):
+    """Eine geplante, noch unbenutzte Sendung im Kanal."""
+    session.start().tick()
+    control.stop(session.profile.pk, user=None, key=key())
+    session.tick(2)
+    return session.external()
+
+
+def test_automatic_start_cannot_be_adopted(session, google_api, operator, as_user):
+    item = existing_broadcast(session)
+    api, path = as_user(operator), f"profiles/{session.profile.pk}/youtube/broadcasts/"
+    item["contentDetails"]["enableAutoStart"] = True
+    assert "automatisch" in api.get(path).json()["results"][0]["problem"]
+    assert api.post(path, {"broadcast_id": item["id"]}).status_code == 409
+
+    # Nach der Auswahl umgestellt: Auch dann wird nichts gebunden.
+    item["contentDetails"]["enableAutoStart"] = False
+    assert api.post(path, {"broadcast_id": item["id"]}).status_code == 200
+    item["contentDetails"]["enableAutoStart"] = True
+    before = len(google_api.writes("liveBroadcasts/bind"))
+    session.start().tick()
+    assert session.run.state == "failed"
+    assert len(google_api.writes("liveBroadcasts/bind")) == before
+
+
+def test_adopted_visibility_is_shown_and_must_not_change(session, operator, as_user):
+    item = existing_broadcast(session)
+    item["status"]["privacyStatus"] = "unlisted"
+    api, path = as_user(operator), f"profiles/{session.profile.pk}/"
+    api.post(f"{path}youtube/broadcasts/", {"broadcast_id": item["id"]})
+    plan = api.get(f"{path}readiness/?kind=broadcast").json()["plan"]
+    assert (plan["existing"], plan["privacy"], plan["goes_live"]) == (True, "unlisted", False)
+    item["status"]["privacyStatus"] = "public"
+    session.start().tick()
+    assert session.run.state == "failed"
+    assert "Sichtbarkeit" in session.run.error
+
+
+def test_public_broadcast_needs_separate_release(session, administrator, as_user, connection):
+    with pytest.raises(control.ControlError, match="noch nicht freigegeben"):
+        session.start(privacy="public")
+    api = as_user(administrator)
+    url = f"youtube/connections/{connection.pk}"
+    api.expire_confirmation()
+    assert api.post(f"{url}/public/", {"enabled": True}).status_code == 403
+    api = as_user(administrator)
+    assert api.post(f"{url}/public/", {"enabled": True}).status_code == 200
+    session.start(privacy="public").tick()
+    assert session.external()["status"]["privacyStatus"] == "public"
+    # Zurückgenommen, bevor sie live ist: Die Sendung bleibt in der Vorschau.
+    api.post(f"{url}/public/", {"enabled": False})
+    session.encode()
+    session.tick(3)
+    control.go_live(session.profile.pk, user=None, key=key())
+    session.tick(3)
+    assert session.row.life_cycle == "testing"
+    assert "nicht freigegeben" in session.row.error
+
+
+def test_running_broadcast_cannot_be_made_public_without_release(session, operator, as_user):
+    session.start().tick()
+    row = session.profile.revisions.first()
+    row.overrides["broadcast"] = {"privacy": "public"}
+    row.save()
+    api = as_user(operator)
+    assert api.post(f"profiles/{session.profile.pk}/youtube/metadata/").status_code == 409
+    assert session.external()["status"]["privacyStatus"] == "private"
+
+
+def test_one_broadcast_serves_one_profile(session, second_profile, operator, as_user):
+    item = existing_broadcast(session)
+    second_profile.target = session.profile.target
+    second_profile.save()
+    api = as_user(operator)
+    first = f"profiles/{session.profile.pk}/youtube/broadcasts/"
+    second = f"profiles/{second_profile.pk}/youtube/broadcasts/"
+    assert api.post(first, {"broadcast_id": item["id"]}).status_code == 200
+    assert api.get(second).json()["results"] == []
+    assert api.post(second, {"broadcast_id": item["id"]}).status_code == 409
+
+
+def test_delayed_listing_does_not_create_a_second_broadcast(session, google_api, monkeypatch):
+    google_api.faults["POST", "liveBroadcasts"] = (None, httpx.ReadTimeout("weg"))
+    original, visible_after = sync._find_broadcast, session.now + timedelta(seconds=100)
+    monkeypatch.setattr(
+        sync,
+        "_find_broadcast",
+        lambda *args: original(*args) if session.now >= visible_after else None,
+    )
+    session.start().tick(16, seconds=20)
+    assert len(google_api.simulator.broadcasts) == 1
+    assert session.run.state == "queued"
+
+
+def test_go_live_during_sync_is_not_lost(session, google_api):
+    session.start().tick()
+    session.encode()
+    session.tick(3)
+    stale = YouTubeBroadcast.objects.select_related("run", "connection").get(run=session.run)
+    control.go_live(session.profile.pk, user=None, key=key())
+    sync._save(stale)
+    session.tick(3)
+    assert session.row.life_cycle == "live"
+
+
+def test_lock_set_during_sync_stops_the_insert(session, google_api, monkeypatch):
+    original = sync._create_broadcast
+
+    def locked_meanwhile(*args):
+        YouTubeConnection.objects.update(writes_enabled=False)
+        return original(*args)
+
+    monkeypatch.setattr(sync, "_create_broadcast", locked_meanwhile)
+    session.start().tick()
+    assert google_api.writes("liveBroadcasts") == []
+    assert session.run.state == "failed"
+
+
+def test_broadcast_is_completed_even_after_long_outage(session, google_api):
+    session.start(auto_go_live=True).tick()
+    session.encode()
+    session.tick(5)
+    session.stop()
+    session.tick(3, seconds=3600)
+    assert session.external()["status"]["lifeCycleStatus"] == "complete"
+    assert session.row.external == "closed"
+
+
+def test_channel_with_open_broadcast_cannot_be_disconnected(
+    session, connection, administrator, as_user
+):
+    session.start(auto_go_live=True).tick()
+    session.encode()
+    session.tick(5)
+    session.stop()
+    url = f"youtube/connections/{connection.pk}/disconnect/"
+    assert as_user(administrator).post(url).status_code == 409
+    session.tick(3)
+    assert as_user(administrator).post(url).status_code == 200
+
+
+def test_old_confirmation_does_not_count_as_live(session, viewer, as_user):
+    session.start(auto_go_live=True).tick()
+    session.encode()
+    session.tick(5)
+    path = f"profiles/{session.profile.pk}/"
+    assert as_user(viewer).get(path).json()["status"] == "live"
+    YouTubeBroadcast.objects.update(checked_at=timezone.now() - timedelta(minutes=3))
+    assert as_user(viewer).get(path).json()["status"] == "unconfirmed"
+
+
+# --- Dauerbetrieb -----------------------------------------------------------------
+
+
+def go_live_with_rule(session, administrator, **recovery):
+    row = session.profile.revisions.first()
+    row.overrides["recovery"] = {"replace_lost_broadcast": True, **recovery}
+    row.overrides["broadcast"] = {"auto_go_live": True}
+    row.save()
+    session.run = control.start(session.profile.pk, "broadcast", user=administrator, key=key()).run
+    session.tick()
+    session.encode()
+    session.tick(5)
+    assert session.row.life_cycle == "live"
+
+
+def end_on_youtube(session):
+    session.external()["status"]["lifeCycleStatus"] = "complete"
+    report = session.runner.report(session.run.pk, "stopped")
+    session.tick(1, seconds=31)
+    session.runner.sync(report)
+
+
+def test_lost_live_broadcast_is_replaced_only_by_rule(session, administrator, google_api):
+    go_live_with_rule(session, administrator)
+    first = session.run
+    end_on_youtube(session)
+    assert control.replace_due(timezone.now()) == 0  # erst nach der Wartezeit
+    assert control.replace_due(timezone.now() + timedelta(minutes=2)) == 1
+    assert control.replace_due(timezone.now() + timedelta(minutes=2)) == 0
+    new = StreamRun.objects.exclude(pk=first.pk).get()
+    assert (new.trigger, new.replacement) == ("replacement", 1)
+    session.run = new
+    session.tick()
+    session.encode()
+    session.tick(5)
+    assert session.row.life_cycle == "live"
+    assert len(google_api.simulator.broadcasts) == 2
+
+
+@pytest.mark.parametrize("reason", ["rule", "stop", "emergency", "config", "account"])
+def test_no_replacement_without_valid_approval(session, administrator, reason):
+    go_live_with_rule(session, administrator)
+    if reason == "rule":
+        StreamRun.objects.update(config={**session.run.config, "recovery": {}})
+    end_on_youtube(session)
+    if reason == "stop":
+        control.stop(session.profile.pk, user=None, key=key())
+    elif reason == "emergency":
+        control.emergency_stop(user=None, key=key())
+    elif reason == "config":
+        control.configuration.save(
+            session.profile, {"broadcast": {"privacy": "unlisted"}}, user=None
+        )
+    elif reason == "account":
+        administrator.is_active = False
+        administrator.save()
+    assert control.replace_due(timezone.now() + timedelta(minutes=2)) == 0
+    assert StreamRun.objects.count() == 1
+
+
+def test_encoder_can_pause_without_ending_the_broadcast(session, operator, as_user, google_api):
+    session.start(auto_go_live=True).tick()
+    session.encode()
+    session.tick(5)
+    api, path = as_user(operator), f"profiles/{session.profile.pk}/"
+    assert api.post(f"{path}pause/", {"key": key()}).status_code == 202
+    session.runner.sync()
+    assert session.runner.runs[str(session.run.pk)]["paused"] is True
+    google_api.receiving.clear()
+    session.runner.sync(session.runner.report(session.run.pk, "paused"))
+    session.tick(2, seconds=31)
+    summary = api.get(path).json()
+    assert (summary["status"], summary["pending_operation"]) == ("paused", None)
+    assert session.external()["status"]["lifeCycleStatus"] == "live"
+    assert api.post(f"{path}restart/", {"key": key()}).status_code == 409
+
+    assert api.post(f"{path}continue/", {"key": key()}).status_code == 202
+    session.encode()
+    session.tick(2, seconds=31)
+    assert api.get(path).json()["status"] == "live"
+    assert len(google_api.simulator.broadcasts) == 1

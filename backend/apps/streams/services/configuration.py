@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.dashboards.modules import DashboardModule, get_module
 
 from .. import config as schema
-from ..models import ConfigurationRevision, StreamProfile, StreamRun
+from ..models import ConfigurationRevision, StreamProfile, StreamRun, StreamSchedule
 
 
 class RevisionConflict(Exception):
@@ -60,6 +60,25 @@ def apply_to_run(run: StreamRun, wanted: dict, revision: int, effects: set[str])
     run.save(update_fields=["config", "applied_revision"])
 
 
+def withdraw_approvals(profile: StreamProfile, reason: str) -> int:
+    """Freigaben gelten nur für die Sendung, die beim Freigeben angezeigt wurde.
+
+    Betrifft externe Zeitpläne und vorgemerkte Ersatzübertragungen.
+    """
+    StreamRun.objects.filter(profile=profile, replace_at__isnull=False).update(replace_at=None)
+    return StreamSchedule.objects.filter(
+        profile=profile, kind=StreamRun.Kind.BROADCAST, enabled=True
+    ).update(
+        enabled=False,
+        approved_by=None,
+        approved_at=None,
+        notice=f"Freigabe aufgehoben: {reason}"[:200],
+    )
+
+
+BROADCAST_CHANGED = "Die Einstellungen der externen Sendung wurden geändert."
+
+
 @transaction.atomic
 def save(
     profile: StreamProfile, new: dict, *, user, note: str = "", expected: int | None = None
@@ -82,6 +101,8 @@ def save(
     profile.revision = number
     profile.save(update_fields=["revision", "updated_at"])
     wanted = schema.effective(module, base, cleaned)
+    if schema.broadcast_of(base, old) != schema.broadcast_of(base, cleaned):
+        withdraw_approvals(profile, BROADCAST_CHANGED)
     pending = {}
     if run := active_run(profile):
         run = StreamRun.objects.select_for_update().get(pk=run.pk)
@@ -114,6 +135,9 @@ def save_defaults(new: dict, *, user, note: str = "", expected: int | None = Non
         profile=None, number=current + 1, overrides=cleaned, note=note, created_by=user
     )
     for profile in profiles:
+        own = overrides(profile)
+        if schema.broadcast_of(old, own) != schema.broadcast_of(cleaned, own):
+            withdraw_approvals(profile, BROADCAST_CHANGED)
         if run := active_run(profile):
             run = StreamRun.objects.select_for_update().get(pk=run.pk)
             apply_to_run(run, effective(profile), profile.revision, {schema.IMMEDIATE})

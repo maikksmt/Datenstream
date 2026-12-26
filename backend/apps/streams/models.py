@@ -209,15 +209,23 @@ class StreamRun(models.Model):
     # Erhöht sich bei gewünschtem Neustart von Browser und Encoder.
     encoder_epoch = models.PositiveIntegerField(default=1)
     observed_epoch = models.PositiveIntegerField(default=0)
+    # Angehalten: Die Sitzung und die externe Sendung bleiben bestehen, es fließt kein Video.
+    encoder_paused = models.BooleanField("Encoder angehalten", default=False)
     encoder_restarts = models.PositiveIntegerField("Ungeplante Neustarts", default=0)
     resumes = models.PositiveIntegerField("Fortsetzungen", default=0)
+    resume_window_at = models.DateTimeField(null=True, blank=True)
+    resumes_in_window = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField("Angefordert")
     queued_at = models.DateTimeField("Wartet seit", null=True, blank=True)
     started_at = models.DateTimeField("Video seit", null=True, blank=True)
+    live_at = models.DateTimeField("Von der Plattform als live bestätigt", null=True, blank=True)
     ended_at = models.DateTimeField("Beendet", null=True, blank=True)
     stop_requested_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField("Endet spätestens", null=True, blank=True)
+    # Ersatzübertragung nach der Wiederanlaufregel; jeder Stop löscht den Vormerk.
+    replacement = models.PositiveIntegerField("Ersatzübertragung Nr.", default=0)
+    replace_at = models.DateTimeField("Ersatz vorgemerkt für", null=True, blank=True)
     end_reason = models.CharField("Grund", max_length=300, blank=True)
     error = models.CharField("Letzter Fehler", max_length=500, blank=True)
     metrics = models.JSONField("Messwerte", default=dict, blank=True)
@@ -256,6 +264,8 @@ class StreamOperation(models.Model):
         STOP = "stop", "Stop"
         RESTART = "restart", "Encoder-Neustart"
         GO_LIVE = "go_live", "Live schalten"
+        PAUSE = "pause", "Encoder anhalten"
+        CONTINUE = "continue", "Encoder fortsetzen"
 
     class State(models.TextChoices):
         PENDING = "pending", "in Arbeit"
@@ -329,6 +339,7 @@ class StreamSchedule(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     approved_at = models.DateTimeField("Freigegeben am", null=True, blank=True)
+    notice = models.CharField("Hinweis zur Freigabe", max_length=200, blank=True)
 
     class Meta:
         verbose_name = "Zeitplan"

@@ -9,7 +9,14 @@ from .models import QuotaUsage, YouTubeConnection
 class YouTubeConnectionAdmin(ReadOnlyAdmin):
     # Token sind nicht editierbar und erscheinen deshalb auch hier nie.
     list_display = ("channel_title", "status", "writes_enabled", "connected_at", "verified_at")
-    fields = ("channel_title", "channel_id", "status", "status_detail", "writes_enabled")
+    fields = (
+        "channel_title",
+        "channel_id",
+        "status",
+        "status_detail",
+        "writes_enabled",
+        "public_enabled",
+    )
 
 
 @admin.register(QuotaUsage)

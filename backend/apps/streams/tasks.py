@@ -8,3 +8,4 @@ def tick():
     """Zeitpläne und Aufräumen. Steuerbefehle selbst benötigen diesen Takt nicht."""
     control.housekeeping()
     schedules.run_due()
+    control.replace_due()

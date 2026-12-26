@@ -6,8 +6,9 @@ from zoneinfo import ZoneInfo
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..models import ScheduleOccurrence, StreamControl, StreamSchedule
+from ..models import ScheduleOccurrence, StreamSchedule
 from . import control
+from .permissions import may_start
 
 ZONE = ZoneInfo("Europe/Berlin")
 # Später entdeckte Termine gelten als verpasst und werden nicht nachgeholt.
@@ -62,7 +63,6 @@ def _decide(schedule, starts_at, state, detail="", run=None) -> bool:
 def run_due(now=None) -> int:
     """Startet fällige freigegebene Termine. Läuft auch nach Neustarts gefahrlos erneut."""
     now = now or timezone.now()
-    paused = StreamControl.load().schedules_paused
     started = 0
     rows = StreamSchedule.objects.filter(
         enabled=True, profile__archived_at__isnull=True
@@ -75,26 +75,38 @@ def run_due(now=None) -> int:
                 continue
             if now - starts_at > GRACE:
                 _decide(schedule, starts_at, Occurrence.MISSED, "Nicht rechtzeitig ausgeführt.")
-            elif paused:
-                _decide(schedule, starts_at, Occurrence.SKIPPED, "Zeitpläne sind angehalten.")
             elif _decide(schedule, starts_at, Occurrence.STARTED):
                 started += _start(schedule, starts_at)
     return started
 
 
+@transaction.atomic
+def _start_locked(schedule: StreamSchedule, starts_at: datetime):
+    """Prüft alles, was sich seit der Freigabe geändert haben kann, unter den Sperren."""
+    if control.lock_control().schedules_paused:
+        raise control.ControlError("Zeitpläne sind angehalten.")
+    profile = control.lock_profile(schedule.profile_id)
+    schedule = StreamSchedule.objects.select_related("approved_by").get(pk=schedule.pk)
+    if not schedule.enabled:
+        raise control.ControlError(schedule.notice or "Der Zeitplan ist nicht mehr freigegeben.")
+    if not may_start(schedule.approved_by, profile, schedule.kind):
+        raise control.ControlError("Das freigebende Konto ist nicht mehr berechtigt.")
+    if control.configuration.active_run(profile):
+        raise control.ControlError("Es lief bereits eine Sitzung dieses Profils.")
+    return control.start(
+        schedule.profile_id,
+        schedule.kind,
+        user=schedule.approved_by,
+        key=f"schedule:{schedule.pk}:{starts_at:%Y%m%dT%H%MZ}",
+        trigger="schedule",
+        ends_at=starts_at + timedelta(minutes=schedule.duration_minutes),
+    )
+
+
 def _start(schedule: StreamSchedule, starts_at: datetime) -> int:
     occurrence = ScheduleOccurrence.objects.get(schedule=schedule, starts_at=starts_at)
     try:
-        if control.configuration.active_run(schedule.profile):
-            raise control.ControlError("Es lief bereits eine Sitzung dieses Profils.")
-        operation = control.start(
-            schedule.profile_id,
-            schedule.kind,
-            user=schedule.approved_by,
-            key=f"schedule:{schedule.pk}:{starts_at:%Y%m%dT%H%MZ}",
-            trigger="schedule",
-            ends_at=starts_at + timedelta(minutes=schedule.duration_minutes),
-        )
+        operation = _start_locked(schedule, starts_at)
     except control.ControlError as exc:
         occurrence.state, occurrence.detail = Occurrence.SKIPPED, str(exc)[:300]
         occurrence.save(update_fields=["state", "detail"])

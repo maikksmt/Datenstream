@@ -104,7 +104,11 @@ class RunSerializer(S.Serializer):
     defaults_revision = S.IntegerField()
     runner = S.CharField(allow_null=True, source="runner_id")
     encoder_restarts = S.IntegerField()
+    encoder_paused = S.BooleanField()
     resumes = S.IntegerField()
+    replacement = S.IntegerField(help_text="0 oder laufende Nummer der Ersatzübertragung")
+    replace_at = UtcDateTimeField(allow_null=True)
+    live_at = UtcDateTimeField(allow_null=True)
     created_at = UtcDateTimeField()
     started_at = UtcDateTimeField(allow_null=True)
     ended_at = UtcDateTimeField(allow_null=True)
@@ -169,6 +173,8 @@ class ProfileSummarySerializer(S.Serializer):
         [
             "configured",
             "ready",
+            "paused",
+            "unconfirmed",
             "queued",
             "preparing",
             "starting",
@@ -299,9 +305,21 @@ class LiveControlSerializer(S.Serializer):
     rotation_paused = S.BooleanField(required=False)
 
 
+class BroadcastPlanSerializer(S.Serializer):
+    channel = S.CharField(allow_null=True)
+    test_provider = S.BooleanField()
+    existing = S.BooleanField(help_text="verwendet eine bereits vorhandene Sendung")
+    title = S.CharField()
+    privacy = S.CharField(allow_null=True, help_text="null bedeutet unbekannt")
+    goes_live = S.BooleanField(help_text="schaltet ohne weitere Rückfrage live")
+
+
 class ReadinessSerializer(S.Serializer):
     kind = S.ChoiceField(StreamRun.Kind.choices)
     startable = S.BooleanField()
+    plan = BroadcastPlanSerializer(
+        allow_null=True, help_text="Was der Start auf der Plattform täte; null bei lokalen Tests"
+    )
     checks = CheckSerializer(many=True)
 
 
@@ -348,6 +366,7 @@ class ScheduleSerializer(S.Serializer):
     enabled = S.BooleanField()
     approved_by = S.CharField(allow_null=True, source="approved_by.username", default=None)
     approved_at = UtcDateTimeField(allow_null=True)
+    notice = S.CharField(allow_blank=True)
     upcoming = S.ListField(child=S.DateTimeField())
     history = OccurrenceSerializer(many=True)
 
@@ -675,6 +694,7 @@ class ConnectionSerializer(S.Serializer):
     status = S.ChoiceField(["connected", "reauth_required"])
     status_detail = S.CharField(allow_blank=True)
     writes_enabled = S.BooleanField()
+    public_enabled = S.BooleanField()
     live_access = S.ChoiceField(["unknown", "available", "not_enabled", "blocked"])
     live_detail = S.SerializerMethodField()
     live_checked_at = UtcDateTimeField(allow_null=True)
@@ -725,6 +745,7 @@ class UpcomingSerializer(S.Serializer):
     scheduled_start = S.CharField(allow_null=True)
     privacy = S.CharField(allow_null=True)
     life_cycle = S.CharField(allow_null=True)
+    problem = S.CharField(allow_null=True, help_text="Grund, warum sie nicht wählbar ist")
 
 
 class UpcomingListSerializer(S.Serializer):

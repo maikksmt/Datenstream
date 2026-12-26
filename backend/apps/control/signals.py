@@ -10,8 +10,9 @@ def failed(sender, credentials, request=None, **kwargs):
     username = str(credentials.get("username", ""))
     if request is None:
         return
-    if not login_guard.blocked(request, username):
-        login_guard.note_failure(request, username)
+    if login_guard.blocked(request, username):
+        return  # Die Sperre ist schon protokolliert; Wiederholungen sollen nichts füllen.
+    login_guard.note_failure(request, username)
     # Der eingegebene Name kann ein versehentlich getipptes Passwort sein.
     audit.log("anmeldung", request=request, result=AuditEvent.Result.REJECTED)
 

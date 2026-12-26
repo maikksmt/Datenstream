@@ -112,6 +112,7 @@ def connect(code: str, verifier: str, *, user, client: GoogleClient) -> YouTubeC
         "access_expires_at": now + timedelta(seconds=tokens.expires_in - 60),
         # Neue Zugangsdaten heben die Schreibsperre nie auf und lassen sie wieder greifen.
         "writes_enabled": False,
+        "public_enabled": False,
         "connected_at": now,
         "connected_by": user,
         "verified_at": now,
@@ -150,7 +151,7 @@ def lose_authorization(connection: YouTubeConnection, detail: str) -> None:
     connection.status = YouTubeConnection.Status.REAUTH
     connection.status_detail = detail[:300]
     connection.access_token, connection.access_expires_at = "", None
-    connection.writes_enabled = False
+    connection.writes_enabled = connection.public_enabled = False
     connection.save(
         update_fields=[
             "status",
@@ -158,6 +159,7 @@ def lose_authorization(connection: YouTubeConnection, detail: str) -> None:
             "access_token",
             "access_expires_at",
             "writes_enabled",
+            "public_enabled",
         ]
     )
 
@@ -246,6 +248,15 @@ def disconnect(connection: YouTubeConnection, client: GoogleClient) -> bool:
         connection=connection, run__state__in=StreamRun.ACTIVE
     ).exists():
         raise Rejected("Über diesen Kanal läuft noch eine Sitzung. Bitte zuerst stoppen.")
+    if YouTubeBroadcast.objects.filter(
+        connection=connection,
+        external=YouTubeBroadcast.External.OPEN,
+        life_cycle__in=("testStarting", "testing", "liveStarting", "live"),
+    ).exists():
+        raise Rejected(
+            "Eine Sendung ist auf YouTube noch nicht beendet. Ohne Verbindung ließe sie sich "
+            "von hier nicht mehr beenden. Bitte das Ende abwarten."
+        )
     try:
         revoked = client.revoke(crypto.decrypt(connection.refresh_token))
     except (crypto.CannotDecrypt, crypto.KeyMissing):

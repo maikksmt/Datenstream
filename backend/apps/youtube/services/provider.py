@@ -39,6 +39,30 @@ def connection_of(profile: StreamProfile) -> YouTubeConnection | None:
     return YouTubeConnection.objects.filter(target_id=profile.target_id).first()
 
 
+PRIVACY = {"private": "privat", "unlisted": "nicht gelistet", "public": "öffentlich"}
+
+
+def _assignment(profile, connection) -> YouTubeAssignment | None:
+    if connection is None:
+        return None
+    return YouTubeAssignment.objects.filter(profile=profile, connection=connection).first()
+
+
+def plan(profile: StreamProfile, config: dict) -> dict:
+    """Was der nächste Start tatsächlich täte; Grundlage der Bestätigung in der Oberfläche."""
+    connection = connection_of(profile)
+    assignment = _assignment(profile, connection)
+    wanted = config["broadcast"]
+    return {
+        "channel": connection.channel_title if connection else None,
+        "test_provider": settings.YOUTUBE["TEST_PROVIDER"],
+        "existing": assignment is not None,
+        "title": assignment.title if assignment else wanted["title"],
+        "privacy": (assignment.privacy or None) if assignment else wanted["privacy"],
+        "goes_live": wanted["auto_go_live"],
+    }
+
+
 def checks(profile: StreamProfile, config: dict) -> list[Check]:
     connection = connection_of(profile)
     missing = accounts.missing_settings()
@@ -46,7 +70,11 @@ def checks(profile: StreamProfile, config: dict) -> list[Check]:
     writes = connected and connection.writes_enabled
     live = connection.live_access if connected else Live.UNKNOWN
     budget = quota.state()
-    privacy = {"private": "privat", "unlisted": "nicht gelistet", "public": "öffentlich"}
+    wanted = plan(profile, config)
+    visibility = PRIVACY.get(wanted["privacy"], "unbekannt")
+    # Unbekannt zählt wie öffentlich.
+    needs_release = wanted["privacy"] not in ("private", "unlisted")
+    released = connected and connection.public_enabled
     return [
         Check(
             "youtube_configured",
@@ -85,8 +113,18 @@ def checks(profile: StreamProfile, config: dict) -> list[Check]:
         Check(
             "youtube_privacy",
             "Sichtbarkeit geprüft",
-            True,
-            f"Die Sendung wird „{privacy[config['broadcast']['privacy']]}“ angelegt.",
+            released or not needs_release,
+            (
+                f"Die ausgewählte Sendung „{wanted['title']}“ ist „{visibility}“."
+                if wanted["existing"]
+                else f"Die Sendung wird „{visibility}“ angelegt."
+            )
+            + (
+                ""
+                if released or not needs_release
+                else " Öffentliche Sendungen sind für diesen Kanal noch nicht freigegeben."
+            ),
+            blocking=True,
         ),
         Check(
             "youtube_enabled",
@@ -104,16 +142,14 @@ def begin(run: StreamRun) -> None:
     moment = (timezone.now() + timedelta(seconds=30)).replace(microsecond=0)
     while YouTubeBroadcast.objects.filter(connection=connection, scheduled_start=moment).exists():
         moment += timedelta(seconds=1)
-    assignment = YouTubeAssignment.objects.filter(
-        profile=run.profile, connection=connection
-    ).first()
+    assignment = _assignment(run.profile, connection)
     YouTubeBroadcast.objects.create(
         run=run,
         connection=connection,
         scheduled_start=moment,
         adopted=assignment is not None,
         broadcast_id=assignment.broadcast_id if assignment else "",
-        privacy="" if assignment else run.config["broadcast"]["privacy"],
+        privacy=assignment.privacy if assignment else run.config["broadcast"]["privacy"],
         go_live=run.config["broadcast"]["auto_go_live"],
     )
     if assignment:

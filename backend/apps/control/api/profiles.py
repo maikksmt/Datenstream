@@ -15,7 +15,15 @@ from apps.streams.models import (
     StreamRun,
     StreamSchedule,
 )
-from apps.streams.services import configuration, control, readiness, runners, schedules, stage
+from apps.streams.services import (
+    broadcasting,
+    configuration,
+    control,
+    readiness,
+    runners,
+    schedules,
+    stage,
+)
 
 from .. import roles
 from ..services import audit, presentation
@@ -104,7 +112,8 @@ class ProfileDetailView(ProfileView):
             profile = control.lock_profile(profile_id)
             run = configuration.active_run(profile)
             if "target" in data and data["target"] != profile.target:
-                self.require(roles.BROADCAST)
+                self.profile(roles.BROADCAST)
+                configuration.withdraw_approvals(profile, "Das Ziel wurde geändert.")
                 if run and run.kind == StreamRun.Kind.BROADCAST:
                     raise Refused("Das Ziel lässt sich während einer Sendung nicht ändern.")
             if data.get("enabled") is False and run:
@@ -531,6 +540,43 @@ class RestartView(OperationView):
         return self.respond(operation, label="Encoder-Neustart")
 
 
+class PauseEncoderView(OperationView):
+    write_permission = roles.OPERATE
+    audit_action = "encoder_anhalten"
+
+    @extend_schema(
+        operation_id="control_pause_encoder",
+        summary="Encoder anhalten; die externe Sendung bleibt offen",
+        request=s.ActionSerializer,
+        responses={202: s.OperationSerializer},
+    )
+    def post(self, request, profile_id):
+        self.profile()
+        operation = control.pause_encoder(
+            profile_id, user=request.user, key=self.data(s.ActionSerializer)["key"]
+        )
+        return self.respond(operation, label="Encoder anhalten")
+
+
+class ContinueEncoderView(OperationView):
+    # Setzt die Übertragung nach außen fort und braucht deshalb dasselbe Recht wie ein Start.
+    write_permission = roles.BROADCAST
+    audit_action = "encoder_fortsetzen"
+
+    @extend_schema(
+        operation_id="control_continue_encoder",
+        summary="Angehaltenen Encoder innerhalb derselben Sendung fortsetzen",
+        request=s.ActionSerializer,
+        responses={202: s.OperationSerializer},
+    )
+    def post(self, request, profile_id):
+        self.profile()
+        operation = control.continue_encoder(
+            profile_id, user=request.user, key=self.data(s.ActionSerializer)["key"]
+        )
+        return self.respond(operation, label="Encoder fortsetzen")
+
+
 class GoLiveView(OperationView):
     write_permission = roles.BROADCAST
     audit_action = "live_schalten"
@@ -583,9 +629,12 @@ class ReadinessView(ProfileView):
         kind = request.query_params.get("kind", StreamRun.Kind.LOCAL_TEST)
         if kind not in StreamRun.Kind.values:
             raise ValidationError({"kind": ["Unbekannte Art."]})
-        checks = readiness.checks(self.profile(), kind)
+        profile = self.profile()
+        checks = readiness.checks(profile, kind)
+        provider = broadcasting.provider_of(profile) if kind == "broadcast" else None
         data = {
             "kind": kind,
+            "plan": provider.plan(profile, configuration.effective(profile)) if provider else None,
             "startable": all(check.ok is True for check in checks if check.blocking),
             "checks": checks,
         }
@@ -739,7 +788,8 @@ class ScheduleEnableView(ScheduleDetailView):
         row.enabled = enabled
         row.approved_by = request.user if enabled else None
         row.approved_at = timezone.now() if enabled else None
-        row.save(update_fields=["enabled", "approved_by", "approved_at"])
+        row.notice = ""
+        row.save(update_fields=["enabled", "approved_by", "approved_at", "notice"])
         audit.log(
             self.audit_action,
             request=request,

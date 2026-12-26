@@ -1,13 +1,19 @@
 """Zusammengefasster Zustand je Profil. Grün gibt es nur für tatsächlich Bestätigtes."""
 
+from datetime import timedelta
+
+from django.utils import timezone
+
 from apps.dashboards.modules import get_module
 from apps.streams.models import StreamOperation, StreamProfile, StreamRun
 from apps.streams.services import broadcasting, configuration, schedules
+from apps.streams.services.permissions import may
 
 from .. import roles
-from .access import may
 
 State = StreamRun.State
+# Älter darf eine Bestätigung von YouTube nicht sein, um als aktueller Zustand zu gelten.
+CONFIRMED_FOR = timedelta(minutes=2)
 LABELS = {
     "configured": "konfiguriert",
     "ready": "bereit",
@@ -16,6 +22,8 @@ LABELS = {
     "starting": "startet",
     "local_test": "lokaler Test läuft",
     "encoding": "sendet Video, noch nicht live",
+    "paused": "Encoder angehalten, Sendung offen",
+    "unconfirmed": "sendet Video, YouTube-Zustand unbestätigt",
     "preview": "Vorschau auf YouTube",
     "live": "LIVE",
     "stopping": "stoppt",
@@ -33,7 +41,7 @@ def status_of(profile: StreamProfile, run: StreamRun | None, last: StreamRun | N
             connection = getattr(profile.target, "youtube", None)
             if connection is None or connection.status != "connected":
                 return "authorization_required"
-        if last and last.state in (State.FAILED, State.INTERRUPTED):
+        if last and (last.error or last.state in (State.FAILED, State.INTERRUPTED)):
             return "failed"
         return "ready" if last or profile.target_id else "configured"
     simple = {
@@ -42,6 +50,8 @@ def status_of(profile: StreamProfile, run: StreamRun | None, last: StreamRun | N
         State.STARTING: "starting",
         State.STOPPING: "stopping",
     }
+    if run.encoder_paused and run.state != State.STOPPING:
+        return "paused"
     if run.state in simple:
         return simple[run.state]
     if run.kind == StreamRun.Kind.LOCAL_TEST:
@@ -49,6 +59,9 @@ def status_of(profile: StreamProfile, run: StreamRun | None, last: StreamRun | N
     external = (provider := broadcasting.provider_of(profile)) and provider.state(run)
     if not external:
         return "encoding"
+    checked = external["checked_at"]
+    if checked is None or timezone.now() - checked > CONFIRMED_FOR:
+        return "unconfirmed"
     if external["external"] == "open" and external["stream_status"] == "active":
         # Ohne bestätigten Videoempfang ist auch eine laufende Sendung nicht „live“.
         if external["life_cycle"] == "live":

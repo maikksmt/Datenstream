@@ -48,7 +48,9 @@ class EventSerializer(serializers.Serializer):
 class RunReportSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     lease = serializers.UUIDField()
-    phase = serializers.ChoiceField(["starting", "running", "stopping", "stopped", "failed"])
+    phase = serializers.ChoiceField(
+        ["starting", "running", "paused", "stopping", "stopped", "failed"]
+    )
     epoch = serializers.IntegerField(min_value=0)
     restarts = serializers.IntegerField(min_value=0, max_value=100000)
     error = serializers.CharField(max_length=500, allow_blank=True, default="")

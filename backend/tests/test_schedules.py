@@ -3,24 +3,30 @@
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.streams.models import (
     ScheduleOccurrence,
     StreamControl,
+    StreamingTarget,
     StreamProfile,
     StreamRun,
     StreamSchedule,
 )
-from apps.streams.services import control, schedules
+from apps.streams.services import configuration, control, schedules
 
-from .control_helpers import key
+from .control_helpers import key, make_user
 
 pytestmark = pytest.mark.django_db
 MONDAY = datetime(2026, 1, 12, 9, 0, tzinfo=UTC)  # 10:00 in Berlin
 
 
 def make(profile, **values):
+    if "approved_by" not in values:
+        values["approved_by"] = get_user_model().objects.filter(username="freigabe").first() or (
+            make_user("Operator", "freigabe")
+        )
     data = {
         "name": "Morgens",
         "kind": "local_test",
@@ -148,3 +154,51 @@ def test_archived_profile_has_no_active_schedules(operator, profile, as_user):
     as_user(operator).post(f"profiles/{profile.pk}/archive/", {"archived": True})
     assert not StreamSchedule.objects.filter(enabled=True).exists()
     assert StreamProfile.objects.get(pk=profile.pk).archived_at
+
+
+@pytest.mark.parametrize("change", ["profile", "defaults", "target"])
+def test_approval_covers_only_the_broadcast_that_was_shown(profile, administrator, as_user, change):
+    external, local = make(profile, kind="broadcast"), make(profile, name="Test")
+    if change == "profile":
+        configuration.save(profile, {"broadcast": {"privacy": "public"}}, user=None)
+    elif change == "defaults":
+        configuration.save_defaults({"broadcast": {"auto_go_live": True}}, user=None)
+    else:
+        target = StreamingTarget.objects.create(name="Kanal", kind="youtube")
+        api = as_user(administrator)
+        assert api.send("patch", f"profiles/{profile.pk}/", {"target_id": target.pk})
+    external.refresh_from_db()
+    local.refresh_from_db()
+    assert (external.enabled, external.approved_by) == (False, None)
+    assert "aufgehoben" in external.notice
+    assert local.enabled
+
+
+def test_unrelated_change_keeps_approval(profile):
+    row = make(profile, kind="broadcast")
+    values = {**configuration.overrides(profile), "display": {"title": "Anders"}}
+    configuration.save(profile, values, user=None)
+    row.refresh_from_db()
+    assert row.enabled
+
+
+def test_approver_must_still_be_entitled(profile, with_data):
+    row = make(profile)
+    row.approved_by.groups.clear()
+    assert schedules.run_due(MONDAY) == 0
+    assert "berechtigt" in ScheduleOccurrence.objects.get().detail
+
+
+def test_emergency_stop_wins_against_a_due_schedule(profile, with_data, monkeypatch):
+    """Der Not-Aus trifft genau zwischen Terminprüfung und Start ein."""
+    make(profile)
+    original = schedules._decide
+
+    def stopped_meanwhile(*args):
+        result = original(*args)
+        control.emergency_stop(user=None, key=key())
+        return result
+
+    monkeypatch.setattr(schedules, "_decide", stopped_meanwhile)
+    assert schedules.run_due(MONDAY) == 0
+    assert not StreamRun.objects.exists()

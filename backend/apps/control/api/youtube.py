@@ -137,7 +137,37 @@ class WritesView(ConnectionView):
             if row.status != YouTubeConnection.Status.CONNECTED:
                 raise Refused("Für diesen Kanal ist zuerst eine neue Autorisierung nötig.")
         row.writes_enabled = enabled
-        row.save(update_fields=["writes_enabled"])
+        if not enabled:
+            row.public_enabled = False
+        row.save(update_fields=["writes_enabled", "public_enabled"])
+        audit.log(
+            self.audit_action,
+            request=request,
+            target=row,
+            detail="freigegeben" if enabled else "gesperrt",
+        )
+        return Response(s.YouTubeSerializer(_data()).data)
+
+
+class PublicView(ConnectionView):
+    audit_action = "youtube_oeffentlich"
+
+    @extend_schema(
+        operation_id="control_youtube_public",
+        summary="Öffentliche Sendungen eines Kanals freigeben oder sperren",
+        description="Gilt zusätzlich zur Sendesperre. Neu verbundene Kanäle sind gesperrt.",
+        request=s.WritesSerializer,
+        responses=s.YouTubeSerializer,
+    )
+    def post(self, request, connection_id):
+        row = self.connection()
+        enabled = self.data(s.WritesSerializer)["enabled"]
+        if enabled:
+            self.require_confirmation()
+            if not row.writes_enabled:
+                raise Refused("Bitte zuerst externe Sendungen für diesen Kanal freigeben.")
+        row.public_enabled = enabled
+        row.save(update_fields=["public_enabled"])
         audit.log(
             self.audit_action,
             request=request,
@@ -219,7 +249,7 @@ class UpcomingView(ProfileView):
     )
     def get(self, request, profile_id):
         profile = self.profile(roles.BROADCAST)
-        rows = _external(sync.upcoming, _connection_of(profile))
+        rows = _external(sync.upcoming, _connection_of(profile), profile=profile)
         return Response({"assigned": self._assigned(profile), "results": rows})
 
     @extend_schema(
@@ -237,7 +267,7 @@ class UpcomingView(ProfileView):
         else:
             _external(sync.assign, profile, connection, broadcast_id)
         audit.log(self.audit_action, request=request, target=profile, detail=broadcast_id or "–")
-        rows = _external(sync.upcoming, connection)
+        rows = _external(sync.upcoming, connection, profile=profile)
         return Response({"assigned": self._assigned(profile), "results": rows})
 
 

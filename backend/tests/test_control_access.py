@@ -5,11 +5,12 @@ import re
 import pytest
 from django.contrib.auth.models import Group
 from django.core.management import call_command
+from django.test import RequestFactory
 from django.urls import URLPattern, URLResolver, get_resolver
 
 from apps.control import roles
 from apps.control.models import AuditEvent, LoginAttempt
-from apps.control.services import audit
+from apps.control.services import audit, login_guard
 from apps.streams.models import ProfileGrant, StreamProfile
 
 from .control_helpers import PASSWORD, Api, key, make_user
@@ -215,3 +216,24 @@ def test_read_endpoints_work_for_viewer(viewer, profile, as_user, with_data):
     ):  # fmt: skip
         response = api.get(path)
         assert response.status_code == 200, (path, response.content)
+
+
+def test_blocked_attempts_do_not_fill_the_audit_log(operator):
+    api = Api()
+    for _ in range(9):
+        api.login("operator", "falsch")
+    assert AuditEvent.objects.filter(action="anmeldung").count() == 5
+
+
+def test_account_and_ipv6_network_are_limited():
+    def request(address):
+        return RequestFactory().post("/", REMOTE_ADDR=address)
+
+    for number in range(login_guard.MAX_PER_ADDRESS):
+        login_guard.note_failure(request(f"2001:db8::{number:x}"), f"konto-{number}")
+    assert login_guard.blocked(request("2001:db8::ffff"), "anderes")
+    assert not login_guard.blocked(request("2001:db8:0:1::1"), "anderes")
+    for number in range(login_guard.MAX_PER_ACCOUNT):
+        login_guard.note_failure(request(f"192.0.2.{number}"), "ziel")
+    assert login_guard.blocked(request("198.51.100.1"), "ZIEL")
+    assert not login_guard.blocked(request("198.51.100.1"), "anderes")

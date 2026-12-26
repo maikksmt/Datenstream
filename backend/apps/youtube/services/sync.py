@@ -10,7 +10,7 @@ import logging
 from datetime import datetime, timedelta
 from itertools import batched
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -34,14 +34,37 @@ logger = logging.getLogger(__name__)
 LOCK, LOCK_TTL = "youtube:sync", timedelta(minutes=3)
 External, State = YouTubeBroadcast.External, StreamRun.State
 MAX_ATTEMPTS = 12
-# So lange kann eine angelegte Ressource in Listen noch fehlen.
-INSERT_SETTLE = timedelta(seconds=30)
+# So lange kann eine angelegte Sendung in Listen noch fehlen. Vorher wird nie erneut angelegt.
 INSERT_VISIBLE = timedelta(minutes=2)
 TRANSITION_PATIENCE = timedelta(seconds=90)
 STEADY_POLL = timedelta(seconds=30)
 CONCLUDE_LIMIT = timedelta(minutes=30)
 STATISTICS_EVERY = timedelta(minutes=2)
 ON_AIR = ("testStarting", "testing", "liveStarting", "live")
+
+
+PUBLIC_LOCKED = "Öffentliche Sendungen sind für diesen Kanal nicht freigegeben."
+# Entscheidet die Steuerung nebenläufig; der Abgleich darf sie nie mit altem Stand überschreiben.
+FOREIGN_FIELDS = {"run", "connection", "go_live", "scheduled_start"}
+
+
+def _save(row) -> None:
+    """Speichert die Beobachtungen des Abgleichs, ohne nebenläufige Aufträge zu überschreiben."""
+    names = [f.name for f in row._meta.concrete_fields if f.name not in FOREIGN_FIELDS]
+    with transaction.atomic():
+        YouTubeBroadcast.objects.filter(pk=row.pk).update(**{n: getattr(row, n) for n in names})
+
+
+def _allow(row, connection, *, live: bool = False) -> None:
+    """Letzte Prüfung gegen den aktuellen Stand unmittelbar vor einem Schreibzugriff."""
+    current = YouTubeConnection.objects.filter(pk=connection.pk).first()
+    if current is None or not current.writes_enabled:
+        raise Rejected("Die Sendesperre für diesen Kanal ist aktiv.")
+    state = StreamRun.objects.values_list("state", flat=True).get(pk=row.run_id)
+    if state not in StreamRun.ACTIVE or state == State.STOPPING:
+        raise Rejected("Die Sitzung wurde inzwischen gestoppt.")
+    if live and row.privacy not in ("private", "unlisted") and not current.public_enabled:
+        raise Rejected(PUBLIC_LOCKED)
 
 
 def _iso(moment: datetime) -> str:
@@ -79,7 +102,10 @@ def run_sync(client: GoogleClient | None = None, now: datetime | None = None) ->
             for group in by_connection.values():
                 if not renew():
                     return
-                _sync_connection(group[0].connection, group, session, now)
+                try:
+                    _sync_connection(group[0].connection, group, session, now)
+                except Exception:  # Ein Kanal darf den Abgleich der übrigen nicht aufhalten.
+                    logger.exception("YouTube-Abgleich eines Kanals abgebrochen")
             for connection in _verification_due(now):
                 _guarded(lambda c=connection: accounts.verify(c, session))
             for connection in _live_check_due(now):
@@ -224,18 +250,18 @@ def _apply_broadcast(row, item: dict | None, connection, now) -> None:
     if item is None:
         row.external, row.life_cycle = External.CLOSED, ""
         row.error = "Die Sendung existiert auf YouTube nicht mehr."
-        row.save()
+        _save(row)
         if row.run.active:
             control.fail(row.run_id, row.error)
         return
     if item["snippet"].get("channelId") != connection.channel_id:
         # Niemals fremde Sendungen verändern.
         row.external, row.error = External.UNKNOWN, "Die Sendung gehört zu einem anderen Kanal."
-        row.save()
+        _save(row)
         if row.run.active:
             control.fail(row.run_id, row.error)
         return
-    before = row.life_cycle
+    before, expected = row.life_cycle, row.privacy
     row.life_cycle = item["status"].get("lifeCycleStatus", "")
     row.privacy = item["status"].get("privacyStatus", "")
     row.bound = item["contentDetails"].get("boundStreamId") == row.stream_id != ""
@@ -249,13 +275,42 @@ def _apply_broadcast(row, item: dict | None, connection, now) -> None:
         row.requested_transition, row.attempts, row.next_attempt_at = "", 0, None
     if row.life_cycle in ("complete", "revoked"):
         row.external = External.CLOSED
-    row.save()
+    try:
+        _save(row)
+    except IntegrityError:
+        row.external, row.error = (
+            External.UNKNOWN,
+            "Diese Sendung verwendet bereits eine andere Sitzung.",
+        )
+        _save(row)
+        control.fail(row.run_id, row.error)
+        return
+    if row.adopted and row.run.state == State.PREPARING:
+        # Vor der ersten Bindung muss gelten, was beim Start angezeigt wurde.
+        problem = _automatic(item)
+        if not problem and expected and row.privacy != expected:
+            problem = "Die Sichtbarkeit der ausgewählten Sendung wurde inzwischen geändert."
+        if problem:
+            _note(row, problem)
+            control.fail(row.run_id, problem)
+            return
     if before != row.life_cycle:
         control.record(row.run, f"YouTube-Sendung: {row.life_cycle}", source="youtube")
         if row.life_cycle == "live":
             control.confirm_live(row.run)
         if row.external == External.CLOSED and row.run.active:
             control.fail(row.run_id, "Die Sendung wurde auf YouTube beendet.")
+
+
+def _automatic(item: dict) -> str:
+    """Solche Sendungen gingen beim ersten Videobild ohne Freigabe auf Sendung."""
+    details = item.get("contentDetails", {})
+    if details.get("enableAutoStart") or details.get("enableAutoStop"):
+        return (
+            "Die Sendung startet oder endet laut YouTube automatisch. Bitte in YouTube Studio "
+            "„Automatisch starten“ und „Automatisch beenden“ ausschalten."
+        )
+    return ""
 
 
 def _apply_stream(row, item: dict) -> None:
@@ -307,6 +362,10 @@ def _read_viewers(connection, rows, client, now) -> None:
 def _step(row, connection, client, now) -> None:
     run = StreamRun.objects.select_related("profile").get(pk=row.run_id)
     row.run = run
+    row.go_live = YouTubeBroadcast.objects.values_list("go_live", flat=True).get(pk=row.pk)
+    connection.writes_enabled = YouTubeConnection.objects.values_list(
+        "writes_enabled", flat=True
+    ).get(pk=connection.pk)
     if row.external in (External.CLOSED, External.UNKNOWN, External.UNUSED):
         return
     if row.next_attempt_at and row.next_attempt_at > now:
@@ -327,6 +386,10 @@ def _step(row, connection, client, now) -> None:
         _rejected(row, exc, now)
     except (Transient, Unclear) as exc:
         _retry_later(row, str(exc), now)
+    except (IntegrityError, KeyError, ValueError) as exc:
+        # Unerwartete Antwort: Die übrigen Sitzungen werden trotzdem abgeglichen.
+        logger.exception("YouTube-Schritt fehlgeschlagen")
+        _retry_later(row, f"Unerwartete Antwort ({type(exc).__name__}).", now)
 
 
 def _retry_later(row, text: str, now) -> None:
@@ -376,6 +439,7 @@ def _prepare(row, connection, client, now) -> None:
         row.stream_id = _ensure_stream(row, connection, client).stream_id
         row.save(update_fields=["stream_id"])
     if not row.bound:
+        _allow(row, connection)
         accounts.authorized_call(
             connection,
             client,
@@ -385,7 +449,7 @@ def _prepare(row, connection, client, now) -> None:
         )
         row.bound = True
     row.attempts, row.next_attempt_at, row.error = 0, None, ""
-    row.save()
+    _save(row)
     control.mark_prepared(row.run_id)
 
 
@@ -395,10 +459,11 @@ def _create_broadcast(row, connection, client, now) -> None:
         if found := _find_broadcast(row, connection, client):
             _created(row, found)
             return
-        if now - row.insert_started_at < INSERT_SETTLE:
+        if now - row.insert_started_at < INSERT_VISIBLE:
             _retry_later(row, "Prüfe, ob YouTube die Sendung bereits angelegt hat.", now)
             return
     config = row.run.config["broadcast"]
+    _allow(row, connection)
     row.insert_started_at = now
     row.save(update_fields=["insert_started_at"])
     try:
@@ -443,7 +508,7 @@ def _created(row, item: dict) -> None:
     row.life_cycle = item["status"].get("lifeCycleStatus", "")
     row.privacy = item["status"].get("privacyStatus", "")
     row.external = External.OPEN
-    row.save()
+    _save(row)
     control.record(row.run, f"YouTube-Sendung {row.broadcast_id} angelegt", source="youtube")
 
 
@@ -545,6 +610,8 @@ def _ensure_stream(row, connection, client) -> YouTubeStream:
 def _transition(row, connection, client, target: str, now) -> None:
     if row.requested_transition == target and now - row.transition_at < TRANSITION_PATIENCE:
         return  # YouTube arbeitet noch; der nächste Abgleich zeigt das Ergebnis.
+    if target != "complete":  # Beenden bleibt immer möglich.
+        _allow(row, connection, live=target == "live")
     row.requested_transition, row.transition_at = target, now
     row.save(update_fields=["requested_transition", "transition_at"])
     item = accounts.authorized_call(
@@ -592,7 +659,7 @@ def _conclude(row, connection, client, now) -> None:
     if not row.broadcast_id:
         if row.insert_started_at and (found := _find_broadcast(row, connection, client)):
             _created(row, found)
-        elif row.insert_started_at and now - row.insert_started_at < INSERT_SETTLE:
+        elif row.insert_started_at and now - row.insert_started_at < INSERT_VISIBLE:
             _retry_later(row, "Prüfe, ob YouTube die Sendung noch angelegt hat.", now)
             return
         else:
@@ -600,7 +667,11 @@ def _conclude(row, connection, client, now) -> None:
             row.save(update_fields=["external"])
             return
     if row.life_cycle in ON_AIR:
-        if row.run.ended_at and row.run.ended_at < now - CONCLUDE_LIMIT and row.checked_at:
+        # Gezählt ab dem ersten Versuch: Auch nach langem Ausfall wird noch beendet.
+        if row.conclude_started_at is None:
+            row.conclude_started_at = now
+            row.save(update_fields=["conclude_started_at"])
+        elif row.conclude_started_at < now - CONCLUDE_LIMIT and row.checked_at:
             _give_up(row, "YouTube hat das Ende der Sendung nicht bestätigt.")
             return
         _transition(row, connection, client, "complete", now)
@@ -624,27 +695,30 @@ def recheck(row: YouTubeBroadcast) -> None:
     row.external = External.OPEN if row.broadcast_id else External.PENDING
     row.attempts, row.next_attempt_at, row.checked_at, row.error = 0, None, None, ""
     row.requested_transition, row.transition_at = "", None
-    row.save()
+    row.conclude_started_at = None
+    _save(row)
 
 
-def upcoming(connection, client: GoogleClient) -> list[dict]:
-    """Vorhandene geplante Sendungen zur ausdrücklichen Auswahl."""
+def upcoming(connection, client: GoogleClient, profile=None) -> list[dict]:
+    """Vorhandene geplante Sendungen zur ausdrücklichen Auswahl für ein Profil."""
     data = accounts.authorized_call(
         connection,
         client,
         "GET",
         "liveBroadcasts",
         params={
-            "part": "id,snippet,status",
+            "part": "id,snippet,status,contentDetails",
             "broadcastStatus": "upcoming",
             "broadcastType": "all",
             "maxResults": 50,
         },
     )
     used = set(
-        YouTubeBroadcast.objects.filter(external=External.OPEN).values_list(
-            "broadcast_id", flat=True
-        )
+        YouTubeBroadcast.objects.filter(
+            Q(external__in=(External.OPEN, External.PENDING)) | Q(run__state__in=StreamRun.ACTIVE)
+        ).values_list("broadcast_id", flat=True)
+    ) | set(
+        YouTubeAssignment.objects.exclude(profile=profile).values_list("broadcast_id", flat=True)
     )
     return [
         {
@@ -653,6 +727,7 @@ def upcoming(connection, client: GoogleClient) -> list[dict]:
             "scheduled_start": item["snippet"].get("scheduledStartTime"),
             "privacy": item["status"].get("privacyStatus"),
             "life_cycle": item["status"].get("lifeCycleStatus"),
+            "problem": _automatic(item) or None,
         }
         for item in data.get("items", [])
         if item["snippet"].get("channelId") == connection.channel_id and item["id"] not in used
@@ -661,18 +736,25 @@ def upcoming(connection, client: GoogleClient) -> list[dict]:
 
 def assign(profile, connection, broadcast_id: str, client: GoogleClient) -> YouTubeAssignment:
     match = next(
-        (item for item in upcoming(connection, client) if item["id"] == broadcast_id), None
+        (item for item in upcoming(connection, client, profile) if item["id"] == broadcast_id), None
     )
     if match is None:
         raise Rejected("Diese Sendung steht auf dem verbundenen Kanal nicht zur Auswahl.")
-    return YouTubeAssignment.objects.update_or_create(
-        profile=profile,
-        defaults={
-            "connection": connection,
-            "broadcast_id": broadcast_id,
-            "title": match["title"][:150],
-        },
-    )[0]
+    if match["problem"]:
+        raise Rejected(match["problem"])
+    try:
+        with transaction.atomic():
+            return YouTubeAssignment.objects.update_or_create(
+                profile=profile,
+                defaults={
+                    "connection": connection,
+                    "broadcast_id": broadcast_id,
+                    "title": match["title"][:150],
+                    "privacy": match["privacy"] or "",
+                },
+            )[0]
+    except IntegrityError as exc:
+        raise Rejected("Diese Sendung wurde gerade einem anderen Profil zugeordnet.") from exc
 
 
 def update_metadata(row: YouTubeBroadcast, config: dict, client: GoogleClient) -> None:
@@ -682,6 +764,8 @@ def update_metadata(row: YouTubeBroadcast, config: dict, client: GoogleClient) -
         raise Rejected("Es gibt keine offene Sendung auf YouTube.")
     if not connection.writes_enabled:
         raise Rejected("Die Sendesperre für diesen Kanal ist aktiv.")
+    if config["privacy"] == "public" and not connection.public_enabled:
+        raise Rejected(PUBLIC_LOCKED)
     items = accounts.authorized_call(
         connection,
         client,

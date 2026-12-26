@@ -12,11 +12,11 @@ from rest_framework.views import APIView
 from apps.streams.models import StreamProfile
 from apps.streams.services.configuration import RevisionConflict
 from apps.streams.services.control import ControlError
+from apps.streams.services.permissions import may
 
 from .. import roles
 from ..models import AuditEvent
 from ..services import audit
-from ..services.access import may
 from . import openapi  # noqa: F401 (registriert die Beschreibung der Anmeldung)
 
 CONFIRM_SECONDS = 600

@@ -3,6 +3,7 @@
 Liegt in der Datenbank, damit ein Redis-Ausfall den Schutz nicht aufhebt.
 """
 
+import ipaddress
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,6 +17,9 @@ from ..models import LoginAttempt
 WINDOW = timedelta(minutes=15)
 MAX_PER_ACCOUNT_AND_ADDRESS = 5
 MAX_PER_ADDRESS = 30
+# Über alle Adressen hinweg, gegen verteiltes Raten. Hoch genug, damit einzelne Fremde das
+# Konto nicht nebenbei aussperren.
+MAX_PER_ACCOUNT = 60
 
 
 def client_address(request) -> str:
@@ -30,8 +34,21 @@ def client_address(request) -> str:
     return request.META.get("REMOTE_ADDR", "-")
 
 
+def _network(address: str) -> str:
+    """IPv6-Anschlüsse erhalten ganze /64-Netze; einzelne Adressen begrenzen dort nichts."""
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if parsed.version == 4:
+        return address
+    if parsed.ipv4_mapped:
+        return str(parsed.ipv4_mapped)
+    return str(ipaddress.ip_network((parsed, 64), strict=False))
+
+
 def _keys(request, username: str) -> dict[str, int]:
-    address = client_address(request)
+    address = _network(client_address(request))
 
     def digest(*parts):
         return salted_hmac("control.login", "\x00".join(parts), algorithm="sha256").hexdigest()
@@ -39,6 +56,7 @@ def _keys(request, username: str) -> dict[str, int]:
     return {
         digest("account", address, (username or "").casefold()): MAX_PER_ACCOUNT_AND_ADDRESS,
         digest("address", address): MAX_PER_ADDRESS,
+        digest("name", (username or "").casefold()): MAX_PER_ACCOUNT,
     }
 
 

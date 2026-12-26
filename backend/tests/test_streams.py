@@ -51,7 +51,7 @@ def test_full_local_test_over_http(operator, profile, runner, as_user, with_data
     assert api.get(path).json()["status"] == "queued"
 
     run_id = response.json()["run_id"]
-    assert list(runner.sync()["runs"][0]) == ["id", "lease", "epoch"]
+    assert list(runner.sync()["runs"][0]) == ["id", "lease", "epoch", "paused"]
     assert api.get(path).json()["status"] == "starting"
     lease = runner.runs[run_id]["lease"]
     spec = runner.post(f"runs/{run_id}/spec/", **{"X-Lease": lease}).json()

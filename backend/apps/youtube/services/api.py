@@ -180,7 +180,9 @@ class GoogleClient:
             )
         except httpx.TransportError as exc:
             text = f"Keine Antwort von YouTube ({type(exc).__name__})."
-            raise (Transient if method == "GET" else Unclear)(text) from exc
+            # Ohne Verbindung kam der Auftrag sicher nicht an.
+            unsent = isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
+            raise (Transient if method == "GET" or unsent else Unclear)(text) from exc
         status, reason = response.status_code, ""
         if status == 200:
             try:

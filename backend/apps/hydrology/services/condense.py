@@ -196,10 +196,17 @@ def note_changes(moments: Iterable[datetime]) -> set[date]:
     Rohwerte vollständig sind. Für gelöschte Tage darf nichts mehr gespeichert werden.
     """
     days = {local_day(moment) for moment in moments}
-    rows = CondensedDay.objects.filter(day__in=days)
-    closed = set(rows.filter(deletion_started_at__isnull=False).values_list("day", flat=True))
-    rows.filter(deletion_started_at__isnull=True, dirty=False).update(dirty=True)
-    return closed
+    # Erst sperren, dann entscheiden: Sonst beginnt eine Löschung zwischen Prüfung und Import.
+    rows = list(
+        CondensedDay.objects.select_for_update()
+        .filter(day__in=days)
+        .order_by("day")
+        .values_list("day", "deletion_started_at", "dirty")
+    )
+    CondensedDay.objects.filter(
+        day__in=[day for day, deleting, dirty in rows if not deleting and not dirty]
+    ).update(dirty=True)
+    return {day for day, deleting, _ in rows if deleting}
 
 
 def deletable_days(cutoff: datetime):
