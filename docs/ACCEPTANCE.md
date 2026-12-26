@@ -13,7 +13,7 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 
 | Punkt | implementiert | lokal | Oracle | offen |
 | --- | --- | --- | --- | --- |
-| Bestandsaufnahme des Servers | – | – | ja, nur lesend | Wahl des Servers durch den Inhaber |
+| Bestandsaufnahme des Servers | – | – | ja, nur lesend | – |
 | Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | nein | Ausführung auf dem Server |
 | HTTPS | ja | ja, mit internem Zertifikat auf `localhost` | nein | Domain, öffentliches Zertifikat |
 | Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | nein | Ausführung auf dem Server |
@@ -35,14 +35,16 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 
 ## Bestandsaufnahme der vorhandenen Instanz, 2026-12-26
 
-- ARM64, `VM.Standard.A1.Flex` mit 1 OCPU und 6 GB, davon rund 4,4 GB verfügbar; Ubuntu 24.04;
-  33 GB Platz. Docker ist nicht installiert.
+- ARM64, `VM.Standard.A1.Flex`, Ubuntu 24.04, 33 GB Platz, Docker nicht installiert. Der Inhaber
+  hat die Instanz am 2026-12-26 von 1 OCPU/6 GB auf **2 OCPU/12 GB** vergrößert; danach lesend
+  kontrolliert: rund 10 GB Speicher verfügbar, alle vorhandenen Dienste liefen wieder.
 - Auf dem Server laufen bereits Anwendungen anderer Projekte. Sie dürfen weder verändert noch
   beeinträchtigt werden. Die Ports 80 und 443 belegt deren Webserver, der mitgelieferte
   Caddy-Proxy kann dort also nicht starten.
-- 1080p30 braucht nach den bisherigen Messungen etwa einen ganzen Kern und ist auf dieser Größe
-  nicht zu erwarten. 720p30 (rund ein halber Kern auf x86-64) ist dort **nicht gemessen**.
-- Der freie Rest des Always-Free-Kontingents ist nur in der Oracle-Konsole sichtbar.
+- 1080p30 braucht nach den bisherigen Messungen etwa einen ganzen Kern. Ob das neben den anderen
+  Anwendungen auf diesem Prozessor stabil läuft, ist dort **nicht gemessen**.
+- Die Größe entspricht dem gesamten kostenlosen ARM-Kontingent. Ob weitere Instanzen darauf
+  laufen, zeigt nur die Oracle-Konsole.
 
 ## Ausgeführte Störungstests, 2026-12-26
 
@@ -68,8 +70,8 @@ volle Bildrate nicht zuverlässig.
 
 ## Einmalige Schritte des Inhabers
 
-1. Entscheiden, ob Datenstream auf einer eigenen oder auf der vorhandenen Instanz läuft.
-2. Domain oder Subdomain auf die Instanz zeigen lassen; Ports 80 und 443 in Oracle öffnen.
+1. Einrichtung nach [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md) mit sudo ausführen.
+2. Domain oder Subdomain auf die Instanz zeigen lassen. Die Ports 80 und 443 sind schon offen.
 3. Google-Projekt und OAuth-Client anlegen, siehe [STREAMING.md](STREAMING.md).
 4. Freischaltung für Livestreams abwarten.
 5. Externes Sicherungsziel und Benachrichtigung wählen, siehe [OPERATIONS.md](OPERATIONS.md).

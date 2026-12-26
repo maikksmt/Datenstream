@@ -11,12 +11,11 @@
 
 ## Nächster konkreter Schritt (M13)
 
-1. Die vorhandene Instanz ist lesend aufgenommen, siehe ACCEPTANCE.md. Dort laufen fremde
-   Anwendungen, die **nicht** beeinflusst werden dürfen. Der Inhaber entscheidet: eigene zweite
-   Instanz (empfohlen), vorhandene Instanz mit Obergrenzen oder Vergrößerung. Für die beiden
-   letzten fehlen noch Betrieb hinter einem fremden Proxy und feste CPU-/RAM-Grenzen.
+1. Entschieden: Datenstream läuft auf der vorhandenen, auf 2 OCPU/12 GB vergrößerten Instanz
+   neben fremden Anwendungen, die **nicht** beeinflusst werden dürfen. Einrichtung nur nach
+   [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md); die sudo-Schritte führt der Inhaber aus.
 2. Pull Request mergen lassen (nur durch den Inhaber), dann nach
-   [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md) installieren; vorhandene Daten vorher sichern.
+   [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md) installieren; vorhandene Daten vorher sichern.
 3. Auf dem Server `run_backups --once --verify`, einen lokalen Teststream mit 1080p30 und 720p30
    messen, Profil festlegen, Neustart des Rechners prüfen.
 4. Nach ausdrücklicher Freigabe: privater YouTube-Test, danach `scripts/soak_test.py start --hours 24`.
