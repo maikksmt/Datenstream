@@ -207,14 +207,29 @@ jobs:
             sudo tee /etc/nginx/sites-enabled/nachbar > /dev/null
           sudo systemctl restart nginx
           getfacl -p /home
+          # Für alle lesbare Dateien der anderen Anwendung.
+          sudo useradd --create-home nachbar
+          sudo useradd --create-home dritter
+          sudo chmod 755 /home/nachbar
+          echo geheim | sudo install -o nachbar -m 664 /dev/stdin /home/nachbar/.env
+          sudo stat -c '%a %U %G %Y' /home/nachbar /home/nachbar/.env > /tmp/nachbar.before
           sudo iptables-save | grep -v '^[#:]' | sort > /tmp/firewall.before
           systemctl show nginx -p MainPID -p NRestarts > /tmp/nginx.before
       - name: Account, limits and rootless Docker
         run: |
           ssh-keygen -q -t ed25519 -N '' -f /tmp/key
           sudo scripts/setup_shared_host.sh pruefen
+          for folder in / /home /etc /home/datenstream /home/fehlt /home/nachbar/../dritter; do
+            if sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)" "$folder"; then exit 1; fi
+          done
+          if id datenstream; then exit 1; fi
+          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)" /home/nachbar
           sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
-          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          # Gesperrt ist nur Datenstream, für alle anderen bleibt es wie vorher.
+          getfacl -p /home/nachbar
+          if sudo -u datenstream cat /home/nachbar/.env; then exit 1; fi
+          for user in nachbar dritter www-data; do test "$(sudo -u "$user" cat /home/nachbar/.env)" = geheim; done
+          sudo stat -c '%a %U %G %Y' /home/nachbar /home/nachbar/.env | diff /tmp/nachbar.before -
           # Eine Verknüpfung im Ordner des Kontos darf root nicht auf fremde Dateien lenken.
           echo geheim | sudo install -m 600 /dev/stdin /root/fremd
           sudo -iu datenstream sh -euc 'mv .ssh/authorized_keys keys; ln -s /root/fremd .ssh/authorized_keys'

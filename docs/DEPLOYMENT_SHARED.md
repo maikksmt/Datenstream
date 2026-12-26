@@ -11,7 +11,7 @@ fremden nginx-Seite durch. **Auf der Oracle-Instanz wurde noch nichts davon ausg
 | Risiko | Umsetzung |
 | --- | --- |
 | Datenstream verbraucht CPU oder Speicher | Obergrenze für den ganzen Benutzer, auch für Builds: drei Viertel der Kerne, zwei Drittel des Speichers, niedriger Vorrang |
-| Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/) |
+| Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/); einzelne Ordner lassen sich nur für ihn sperren |
 | Geänderte Firewall | der Docker-Systemdienst ist vor der Installation gesperrt, es entstehen keine Regeln |
 | Neustart fremder Dienste durch die Paketinstallation | automatische Neustarts sind abgeschaltet; müsste ein vorhandenes Paket geändert werden, bricht das Skript vorher ab |
 | Defekte nginx-Konfiguration | nur eine eigene Datei; bei jedem Fehler oder Abbruch stellt das Skript den vorherigen Zustand wieder her |
@@ -36,6 +36,13 @@ sudo sh setup_shared_host.sh konto 'ssh-ed25519 AAAA… mein-rechner'
 Angegeben wird der **öffentliche** Schlüssel (Datei mit der Endung `.pub`), am besten ein eigener
 nur für Datenstream. Danach funktioniert `ssh datenstream@SERVER`, sofern die SSH-Einstellungen
 des Servers die Anmeldung nicht auf bestimmte Konten beschränken.
+
+Sind Dateien einer anderen Anwendung für alle Benutzer lesbar, deren Ordner hinter dem Schlüssel
+angeben, zum Beispiel `konto 'ssh-ed25519 AAAA…' /home/andere-anwendung`. Der Ordner erhält einen
+Zugriffseintrag, der nur `datenstream` aussperrt; für alle anderen ändert sich nichts. Das schützt
+vor Versehen und gewöhnlichem Zugriff. Wer das Konto ganz übernimmt, kann die Sperre über die
+Unterbenutzer der Container umgehen. Dicht ist es erst, wenn die Dateien nicht mehr für alle
+lesbar sind.
 
 Bricht das Skript ab, weil vorhandene Pakete geändert werden müssten: **nicht** einfach `apt upgrade`
 ausführen, das kann nginx und die Datenbank der anderen Anwendungen neu starten. Zurückgeblieben
@@ -118,6 +125,7 @@ Vorher Daten sichern. `userdel` löscht alle Daten von Datenstream.
 ```bash
 sudo rm /etc/nginx/sites-enabled/zz-datenstream.conf && sudo nginx -t && sudo systemctl reload nginx
 sudo certbot delete --cert-name datenstream.example.org
+sudo setfacl -n -x u:datenstream /home/andere-anwendung   # je gesperrtem Ordner, vor userdel
 sudo rm -rf /etc/nginx/sites-available/zz-datenstream.conf /etc/nginx/datenstream.htpasswd /var/www/datenstream-acme
 uid=$(id -u datenstream)
 sudo loginctl disable-linger datenstream && sudo systemctl stop "user@$uid.service"

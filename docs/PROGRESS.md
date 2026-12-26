@@ -2,10 +2,10 @@
 
 ## Aktueller Stand
 
-- MVP (M1 bis M7) ist in `main`.
-- Der Ausbau (M8 bis M12) liegt auf `claude/project-thread-5l292y` und wartet als Pull Request auf
-  die Entscheidung des Inhabers. Aufträge: [04](../prompts/04-control-center.md),
-  [05](../prompts/05-oracle-betrieb.md).
+- MVP und Ausbau (M1 bis M12) sind in `main`. Aufträge:
+  [04](../prompts/04-control-center.md), [05](../prompts/05-oracle-betrieb.md).
+- `setup_shared_host.sh konto` kann fremde Ordner nur für `datenstream` sperren (Pull Request,
+  wartet auf die Entscheidung des Inhabers). Ohne ihn auf dem Server nicht beginnen.
 - **Nicht geschehen:** Deployment auf der Oracle-Instanz, Übertragung zu YouTube (auch privat),
   24-Stunden-Lauf. Nachweise je Punkt: [ACCEPTANCE.md](ACCEPTANCE.md).
 
@@ -14,7 +14,8 @@
 1. Entschieden: Datenstream läuft auf der vorhandenen, auf 2 OCPU/12 GB vergrößerten Instanz
    neben fremden Anwendungen, die **nicht** beeinflusst werden dürfen. Einrichtung nur nach
    [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md); die sudo-Schritte führt der Inhaber aus.
-2. Pull Request mergen lassen (nur durch den Inhaber), dann nach
+2. Offenen Pull Request mergen lassen (nur durch den Inhaber), `konto` mit den zu sperrenden
+   Ordnern der anderen Anwendungen aufrufen, dann nach
    [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md) installieren; vorhandene Daten vorher sichern.
 3. Auf dem Server `run_backups --once --verify`, einen lokalen Teststream mit 1080p30 und 720p30
    messen, Profil festlegen, Neustart des Rechners prüfen.
