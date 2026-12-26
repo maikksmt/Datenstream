@@ -32,5 +32,8 @@ sind eigene Zeichnungen im Code.
 Direkte Laufzeitabhängigkeiten des ausgelieferten Frontends: React (MIT), MapLibre GL JS
 (BSD-3-Clause), Apache ECharts (Apache-2.0). Die vollständigen Listen stehen in
 `backend/uv.lock` und `frontend/package-lock.json`. Redis 8 steht wahlweise unter
-RSALv2, SSPLv1 oder AGPLv3 und läuft als unverändertes Container-Image. Vor einer
+RSALv2, SSPLv1 oder AGPLv3 und läuft als unverändertes Container-Image. Als eigenständige
+Programme laufen außerdem Chromium (BSD-3-Clause und weitere), FFmpeg mit x264 (GPL-2.0-or-later
+in der Debian-Fassung), PostGIS (GPL-2.0-or-later), restic (BSD-2-Clause), MediaMTX (MIT) und
+Caddy (Apache-2.0). Vor einer
 Weitergabe fertiger Images an Dritte sind die Lizenztexte aller Pakete beizulegen.

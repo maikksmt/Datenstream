@@ -45,7 +45,13 @@ Videoperspektive lesbar. Oberflächensprache Deutsch. Bedienansicht zusätzlich
 für typische Desktop- und Tabletbreiten; kein Anspruch auf eine identische
 TV-Komposition auf kleinen Telefonbildschirmen.
 
-## Bewusst außerhalb des MVP
+## Ausbau zur Betriebsplattform
+
+Die Aufträge [04](../prompts/04-control-center.md) und [05](../prompts/05-oracle-betrieb.md)
+erweitern diesen Vertrag um Control Center, Streaming, YouTube, Aufbewahrung und Serverbetrieb.
+Nachweise: [ACCEPTANCE.md](ACCEPTANCE.md).
+
+## Bewusst außerhalb des ursprünglichen MVP
 
 DWD/SMARD/UBA, Prognosen, amtliche Warnaggregation, Nutzerabonnements, automatische
 YouTube-Übertragung, KI-Kommentierung, Kubernetes und öffentliche Schreib-APIs.
