@@ -138,6 +138,9 @@ jobs:
       COMPOSE_FILE: compose.yaml:compose.production.yaml
       # Nur für diesen Wegwerf-Test; es werden keine Live-Daten abgerufen.
       PUBLIC_HOST: localhost
+      # Auf GitHub-Runnern kann Port 443 bereits belegt sein.
+      HTTP_PORT: "8180"
+      HTTPS_PORT: "8543"
       TLS_EMAIL: ci@example.invalid
       RELEASE: ci
       PEGELONLINE_ENABLED: "false"
@@ -158,12 +161,12 @@ jobs:
           docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt /tmp/root.crt
           for path in / /control/ /dashboards/pegel/ /health/ready/ /api/v1/hydrology/dashboard/ /admin/login/ /static/admin/css/base.css; do
             echo "$path"
-            curl --fail --silent --show-error --cacert /tmp/root.crt --output /dev/null "https://localhost$path"
+            curl --fail --silent --show-error --cacert /tmp/root.crt --output /dev/null "https://localhost:$HTTPS_PORT$path"
           done
           for path in /internal/runner/sync/ /stage-api/x/; do
-            test "$(curl -s --cacert /tmp/root.crt -o /dev/null -w '%{http_code}' "https://localhost$path")" = 404
+            test "$(curl -s --cacert /tmp/root.crt -o /dev/null -w '%{http_code}' "https://localhost:$HTTPS_PORT$path")" = 404
           done
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")" = 308
       - name: Backup service with external copy and restore check
         run: |
           docker compose exec -T backup python manage.py run_backups --once --verify | tee /tmp/backup.log
@@ -174,4 +177,6 @@ jobs:
           scripts/restore.sh /tmp/backup/*.dump restore_test
       - name: Service logs
         if: failure()
-        run: docker compose logs --tail=100
+        run: |
+          sudo ss -ltnp
+          docker compose logs --tail=100
