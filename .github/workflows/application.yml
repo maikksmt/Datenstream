@@ -180,3 +180,91 @@ jobs:
         run: |
           sudo ss -ltnp
           docker compose logs --tail=100
+
+  # Betrieb neben anderen Anwendungen: eigener Benutzer, Docker ohne Root-Rechte, feste
+  # Obergrenzen und eine Seite im vorhandenen nginx. Wie docs/DEPLOYMENT_SHARED.md.
+  shared-host:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      SITE: datenstream.example.org
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Server with another application behind nginx
+        run: |
+          sudo systemctl disable --now docker.service docker.socket containerd.service
+          sudo apt-get purge -y -q 'docker-*' containerd.io
+          sudo rm -rf /var/run/docker.sock /etc/apt/sources.list.d/docker*
+          sudo apt-get update -q
+          sudo apt-get install -y -q nginx-light
+          sudo rm -f /etc/nginx/sites-enabled/default
+          printf 'server { listen 80; server_name nachbar.example.org; location / { return 200 "nachbar"; } }\n' |
+            sudo tee /etc/nginx/sites-enabled/nachbar > /dev/null
+          sudo systemctl restart nginx
+          sudo mkdir -p "/etc/letsencrypt/live/$SITE"
+          sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+            -subj "/CN=$SITE" -addext "subjectAltName=DNS:$SITE" \
+            -keyout "/etc/letsencrypt/live/$SITE/privkey.pem" -out "/etc/letsencrypt/live/$SITE/fullchain.pem"
+          sudo cp "/etc/letsencrypt/live/$SITE/fullchain.pem" /tmp/site.crt
+          sudo chmod a+r /tmp/site.crt
+          sudo iptables-save | grep -v '^[#:]' | sort > /tmp/firewall.before
+          systemctl show nginx -p MainPID -p NRestarts > /tmp/nginx.before
+      - name: Account, limits and rootless Docker
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/key
+          sudo scripts/setup_shared_host.sh pruefen
+          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          sudo scripts/setup_shared_host.sh konto "$(cat /tmp/key.pub)"
+          sudo iptables-save | grep -v '^[#:]' | sort | diff /tmp/firewall.before -
+          systemctl show nginx -p MainPID -p NRestarts | diff /tmp/nginx.before -
+          test "$(sudo grep -c . /home/datenstream/.ssh/authorized_keys)" = 1
+          ! id -nG datenstream | grep -qwE 'sudo|docker|adm'
+          ! systemctl is-active docker.service
+          sudo cp -r . /home/datenstream/Datenstream
+          sudo chown -R datenstream:datenstream /home/datenstream/Datenstream
+      - name: Production stack behind nginx
+        run: |
+          sudo scripts/setup_shared_host.sh webseite "$SITE"
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          scripts/init-env.sh .env infrastructure/production.env.example
+          sed -i -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=datenstream.example.org/' -e 's/^TLS_EMAIL=.*/TLS_EMAIL=ci@example.invalid/' -e 's/^RELEASE=.*/RELEASE=ci/' .env
+          printf '%s\n' COMPOSE_FILE=compose.yaml:compose.production.yaml:compose.shared.yaml PEGELONLINE_ENABLED=false >> .env
+          docker compose up -d --build --wait --wait-timeout 300
+          EOF
+          get() { curl --silent --show-error --cacert /tmp/site.crt --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:80:127.0.0.1" -o /dev/null -w '%{http_code}' "$@"; }
+          for path in / /control/ /dashboards/pegel/ /health/ready/ /admin/login/; do
+            echo "$path"; test "$(get "https://$SITE$path")" = 200
+          done
+          test "$(get "https://$SITE/internal/runner/sync/")" = 404
+          test "$(get "http://$SITE/")" = 308
+          # Von außen lauscht nur nginx.
+          ! sudo ss -ltnH | awk '{ print $4 }' | grep -E ':(8090|5432|6379|8000)$' | grep -v '^127\.0\.0\.1:'
+          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+          test "$(curl -s -H 'Host: unbekannt.example.org' http://127.0.0.1/)" = nachbar
+      - name: Limits apply to all containers
+        run: |
+          slice="user-$(id -u datenstream).slice"
+          systemctl show "$slice" -p CPUQuotaPerSecUSec -p CPUWeight -p MemoryMax -p MemoryCurrent
+          test "$(systemctl show "$slice" -p CPUQuotaPerSecUSec --value)" != infinity
+          test "$(systemctl show "$slice" -p MemoryMax --value)" != infinity
+          sudo -iu datenstream sh -c 'docker info --format "{{.CgroupDriver}} {{.SecurityOptions}}"; cat /proc/$(docker inspect -f "{{.State.Pid}}" datenstream-runner-1)/cgroup' | tee /tmp/cgroup
+          grep -q "$slice" /tmp/cgroup
+      - name: Local 1080p stream within the limits
+        run: |
+          sudo -iu datenstream sh -eu <<'EOF'
+          cd Datenstream
+          docker compose down
+          sed -i '/^COMPOSE_FILE=/d' .env
+          make stream-smoke
+          EOF
+          test "$(curl -s -H 'Host: nachbar.example.org' http://127.0.0.1/)" = nachbar
+      - name: Logs
+        if: failure()
+        run: |
+          sudo ss -ltnp
+          sudo nginx -t
+          sudo -iu datenstream sh -c 'docker ps -a; cd Datenstream && docker compose logs --tail=60; docker compose -p datenstream-demo logs --tail=60'
+          sudo journalctl --no-pager -n 80 "_UID=$(id -u datenstream)"

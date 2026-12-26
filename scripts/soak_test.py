@@ -288,7 +288,11 @@ def main() -> int:
         print(text, end="")
         return 0 if passed else 1
     # Wie scripts/deploy.sh: ohne andere Angabe gilt der Produktions-Stack.
-    os.environ.setdefault("COMPOSE_FILE", "compose.yaml:compose.production.yaml")
+    if not os.environ.get("COMPOSE_FILE"):
+        env_file = ROOT / ".env"
+        lines = env_file.read_text().splitlines() if env_file.is_file() else []
+        chosen = [line.partition("=")[2] for line in lines if line.startswith("COMPOSE_FILE=")]
+        os.environ["COMPOSE_FILE"] = (chosen or ["compose.yaml:compose.production.yaml"])[-1]
     if errors := sample().get("errors"):
         print("Messung nicht möglich:", *errors, sep="\n  ", file=sys.stderr)
         return 1

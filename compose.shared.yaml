@@ -1,0 +1,12 @@
+# Zusatz für einen Server, auf dem schon andere Anwendungen und deren Webserver laufen.
+# Caddy lauscht nur lokal, HTTPS übernimmt der vorhandene Webserver.
+# In .env: COMPOSE_FILE=compose.yaml:compose.production.yaml:compose.shared.yaml
+# Einrichtung und Obergrenzen: docs/DEPLOYMENT_SHARED.md
+services:
+  proxy:
+    environment:
+      SITE_ADDRESS: http://${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
+      # Der Port ist nur auf dem Server selbst erreichbar; davor steht immer der Webserver.
+      TRUSTED_PROXIES: private_ranges
+    ports: !override
+      - "127.0.0.1:${SHARED_PORT:-8090}:80"

@@ -35,6 +35,8 @@ main() {
     cd "$(dirname "$0")/.."
     # Ausgecheckte Dateien müssen für die Benutzer in den Images lesbar bleiben.
     umask 022
+    # Ein geteilter Server nennt in .env zusätzlich compose.shared.yaml.
+    [ -n "${COMPOSE_FILE:-}" ] || COMPOSE_FILE=$(setting COMPOSE_FILE 2> /dev/null) || COMPOSE_FILE=
     export COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml:compose.production.yaml}"
     mkdir -p backups/deploy
     chmod 700 backups

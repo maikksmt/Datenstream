@@ -15,8 +15,8 @@ Quellen: [Docker auf Ubuntu](https://docs.docker.com/engine/install/ubuntu/),
 - Gemessener Grundbedarf der Dienste ohne Stream rund 0,9 GB Speicher, je 1080p-Stream
   zusätzlich rund ein Kern und 1 GB. Mindestens 6 GB frei für einen Build.
 - Domain, die auf den Server zeigt. Ports 80 und 443 (TCP, 443 auch UDP) erreichbar.
-- Kein anderer Webserver auf 80 und 443. Für einen mit anderen Anwendungen geteilten Server ist
-  diese Anleitung nicht vorgesehen.
+- Kein anderer Webserver auf 80 und 443. Laufen auf dem Server schon
+  andere Anwendungen, gilt stattdessen [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md).
 - Eigenes Konto für den Betrieb. Zugriff auf Docker entspricht Root-Rechten.
 
 ### Oracle Always Free

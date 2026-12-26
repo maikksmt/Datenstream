@@ -107,7 +107,7 @@ services:
       target: proxy
     image: datenstream-proxy:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
     environment:
-      PUBLIC_HOST: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
+      SITE_ADDRESS: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
       TLS_EMAIL: ${TLS_EMAIL:?bitte TLS_EMAIL setzen}
     ports:
       - "${HTTP_PORT:-80}:80"

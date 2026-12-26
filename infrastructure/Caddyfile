@@ -1,9 +1,13 @@
-# Einziger öffentlicher Einstieg. PUBLIC_HOST und TLS_EMAIL kommen aus der Umgebung.
+# Einstieg für alle Zugriffe. SITE_ADDRESS und TLS_EMAIL kommen aus der Umgebung.
 {
 	email {$TLS_EMAIL}
+	servers {
+		# Nur hinter einem vorhandenen Webserver gesetzt, siehe compose.shared.yaml.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
 }
 
-{$PUBLIC_HOST} {
+{$SITE_ADDRESS} {
 	encode zstd gzip
 
 	# Nur die Vorschau darf eingebettet werden, und nur vom eigenen Control Center.
@@ -29,10 +33,13 @@
 		respond 404
 	}
 
-	# Pfade bleiben unverändert. Caddy setzt X-Forwarded-For/-Proto selbst neu.
+	# Pfade bleiben unverändert. Angaben des Aufrufers in X-Forwarded-* gelten nur, wenn sie
+	# vom vertrauten Webserver kommen; Django erhält genau eine Adresse.
 	@backend path /api/* /admin /admin/* /health/*
 	handle @backend {
-		reverse_proxy web:8000
+		reverse_proxy web:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle_path /static/* {

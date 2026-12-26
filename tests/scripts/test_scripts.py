@@ -125,5 +125,31 @@ class DeploySshTests(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stderr), (2, "Nicht erlaubt.\n"))
 
 
+class SharedHostTests(unittest.TestCase):
+    """Unzulässige Angaben enden, bevor das Skript den Server ansieht oder verändert."""
+
+    def refused(self, *arguments: str) -> str:
+        result = subprocess.run(
+            [ROOT / "scripts" / "setup_shared_host.sh", *arguments],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        return result.stderr
+
+    def test_account_needs_exactly_one_public_key(self) -> None:
+        self.assertIn("SSH-Schlüssel", self.refused("konto"))
+        self.assertIn("SSH-Schlüssel", self.refused("konto", "-----BEGIN OPENSSH PRIVATE KEY-----"))
+        self.assertIn("genau einen", self.refused("konto", "ssh-ed25519 AAAA a\nssh-ed25519 BBBB b"))
+
+    def test_site_rejects_anything_but_a_hostname(self) -> None:
+        for host in ("", "localhost", "a.example; include /etc/passwd", "a.example\nb.example", "A.example"):
+            with self.subTest(host=host):
+                self.assertIn("Hostnamen", self.refused("webseite", host, "a@example.org"))
+
+    def test_unknown_command_explains_usage(self) -> None:
+        self.assertIn("setup_shared_host.sh pruefen", self.refused("weg"))
+
+
 if __name__ == "__main__":
     unittest.main()
