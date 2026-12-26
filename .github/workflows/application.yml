@@ -141,6 +141,7 @@ jobs:
       # Auf GitHub-Runnern belegt ein eigener Prozess 127.0.0.2:443.
       HTTP_PORT: "8180"
       HTTPS_PORT: "8543"
+      TLS_ARGS: internal
       TLS_EMAIL: ci@example.invalid
       RELEASE: ci
       PEGELONLINE_ENABLED: "false"

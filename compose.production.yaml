@@ -110,7 +110,8 @@ services:
     environment:
       SITE_ADDRESS: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
       TLS_EMAIL: ${TLS_EMAIL:?bitte TLS_EMAIL setzen}
-      TLS_ARGS: ${TLS_EMAIL:?bitte TLS_EMAIL setzen}
+      # „internal“ für einen Test auf localhost ohne öffentliches Zertifikat.
+      TLS_ARGS: ${TLS_ARGS:-${TLS_EMAIL:?bitte TLS_EMAIL setzen}}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
