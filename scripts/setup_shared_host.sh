@@ -11,6 +11,8 @@ set -eu
 
 account=datenstream
 port=${SHARED_PORT:-8090}
+# Nur nötig, wenn die vorhandenen Seiten an eine bestimmte Adresse gebunden sind (IP:443).
+https_listen=${HTTPS_LISTEN:-443}
 packages="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     docker-ce-rootless-extras uidmap slirp4netns dbus-user-session git python3"
 site=/etc/nginx/sites-available/zz-datenstream.conf
@@ -150,7 +152,7 @@ server {
 EOF
         [ "$1" = http ] || cat <<EOF
 server {
-    listen 443 ssl;
+    listen $https_listen ssl;
     server_name $host;
     ssl_certificate /etc/letsencrypt/live/$host/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$host/privkey.pem;
@@ -178,6 +180,22 @@ enable_site() {
         fail "Die Konfiguration ist ungültig. Die eigene Seite ist wieder abgeschaltet, nginx lief unverändert weiter."
     fi
     systemctl reload nginx
+}
+
+certificate() { openssl x509 -noout -fingerprint -sha256 2> /dev/null; }
+
+# „nginx -t“ und das Neuladen melden nicht, wenn sich ein Port nicht belegen lässt.
+site_answers() {
+    case $https_listen in *:*) address=$https_listen ;; *) address=127.0.0.1:$https_listen ;; esac
+    expected=$(certificate < "/etc/letsencrypt/live/$host/fullchain.pem")
+    tries=0
+    while [ "$tries" -lt 10 ]; do
+        served=$(openssl s_client -connect "$address" -servername "$host" < /dev/null 2> /dev/null | certificate) || served=
+        [ -n "$served" ] && [ "$served" = "$expected" ] && return 0
+        tries=$((tries + 1))
+        sleep 1
+    done
+    return 1
 }
 
 setup_site() {
@@ -214,6 +232,11 @@ setup_site() {
     say "HTTPS-Seite für $host einschalten"
     write_site https
     enable_site
+    if ! site_answers; then
+        rm -f "$link"
+        nginx -t && systemctl reload nginx
+        fail "Die Seite antwortet nicht mit ihrem Zertifikat und ist wieder abgeschaltet. Hinweise: journalctl -u nginx, /var/log/nginx/error.log"
+    fi
     say "Fertig: https://$host leitet an 127.0.0.1:$port weiter."
 }
 

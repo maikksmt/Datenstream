@@ -14,7 +14,7 @@ fremden nginx-Seite durch. **Auf der Oracle-Instanz wurde noch nichts davon ausg
 | Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/) |
 | Geänderte Firewall | der Docker-Systemdienst ist vor der Installation gesperrt, es entstehen keine Regeln |
 | Neustart fremder Dienste durch die Paketinstallation | automatische Neustarts sind abgeschaltet; müsste ein vorhandenes Paket geändert werden, bricht das Skript vorher ab |
-| Defekte nginx-Konfiguration | nur eine eigene Datei; scheitert `nginx -t`, wird sie wieder abgeschaltet |
+| Defekte nginx-Konfiguration | nur eine eigene Datei; scheitert `nginx -t` oder antwortet die Seite danach nicht mit ihrem Zertifikat, wird sie wieder abgeschaltet |
 | Falsche Standardseite | die eigene Datei wird als letzte geladen |
 | Offene Ports | Datenstream lauscht nur auf `127.0.0.1:8090` |
 
