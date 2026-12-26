@@ -77,7 +77,8 @@ main() {
         fail "Die Dienste wurden nicht bereit. Der Stand enthält Migrationen, deshalb kein automatischer Rückfall; siehe docs/DEPLOYMENT_UBUNTU.md."
     fi
     say "Die Dienste wurden nicht bereit, voriger Stand wird gestartet"
-    # Der vorige Stand kann eine andere Kennung in RELEASE gehabt haben; dann wird er neu gebaut.
+    # Erst auschecken, dann bauen: Sonst erhielte der vorige Stand die neuen Dateien.
+    git checkout --quiet --detach "$previous" >> "$log" 2>&1 || fail "Der vorige Stand fehlt."
     RELEASE=$previous docker compose build >> "$log" 2>&1 || true
     start "$previous" || fail "Auch der vorige Stand startet nicht. Bitte auf dem Server prüfen."
     fail "Der neue Stand wurde zurückgenommen, der vorige läuft."
