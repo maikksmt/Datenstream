@@ -16,6 +16,9 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerSplitView.as_view(url_name="schema"), name="api-docs"),
     path("api/v1/", include("apps.dashboards.urls")),
     path("api/v1/", include("apps.hydrology.urls")),
+    path("api/control/", include("apps.control.urls")),
+    # Nicht über den öffentlichen Proxy erreichbar.
+    path("internal/", include("apps.streams.urls")),
 ]
 
 handler404 = "apps.core.errors.not_found"

@@ -8,7 +8,7 @@ from django.utils.dateparse import parse_datetime
 from config import env
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 SECRET_KEY = env.text("DJANGO_SECRET_KEY")
 DEBUG = False
@@ -30,6 +30,11 @@ INSTALLED_APPS = [
     "apps.datasources",
     "apps.hydrology",
     "apps.dashboards",
+    "apps.streams",
+    "apps.youtube",
+    "apps.retention",
+    # Zuletzt: legt nach den Migrationen die Rollen mit allen Berechtigungen an.
+    "apps.control",
 ]
 
 MIDDLEWARE = [
@@ -76,6 +81,7 @@ DATABASES = {
     }
 }
 
+AUTHENTICATION_BACKENDS = ["apps.control.services.login_guard.GuardedBackend"]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
     for name in (
@@ -85,6 +91,15 @@ AUTH_PASSWORD_VALIDATORS = [
         "NumericPasswordValidator",
     )
 ]
+
+# Eigene Namen je Datenmodus: Cookies gelten portübergreifend, Demo und Live laufen lokal
+# auf demselben Host.
+_MODE = env.choice("DATA_MODE", "live", {"live", "demo"})
+SESSION_COOKIE_NAME = f"datenstream_{_MODE}_session"
+CSRF_COOKIE_NAME = f"datenstream_{_MODE}_csrf"
+SESSION_COOKIE_AGE = 7 * 24 * 3600
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_FAILURE_VIEW = "apps.core.errors.csrf_failure"
 
 LANGUAGE_CODE = "de"
 TIME_ZONE = env.text("APP_TIME_ZONE", "Europe/Berlin")  # nur Anzeige; gespeichert wird UTC
@@ -96,7 +111,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # --- Datenmodus -----------------------------------------------------------------
 # "demo" zeigt ausschließlich die Quelle "demo"; Live-Importe sind dort gesperrt.
-DATA_MODE = env.choice("DATA_MODE", "live", {"live", "demo"})
+DATA_MODE = _MODE
 DEMO_FIXED_NOW = None
 if _fixed := env.text("DEMO_FIXED_NOW", ""):
     DEMO_FIXED_NOW = parse_datetime(_fixed)
@@ -129,6 +144,48 @@ FRESHNESS_MINUTES_FALLBACK = env.integer("FRESHNESS_MINUTES_FALLBACK", 60, minim
 FUTURE_TOLERANCE_MINUTES = 5
 DASHBOARD_REFRESH_SECONDS = env.integer("DASHBOARD_REFRESH_SECONDS", 30, minimum=5)
 
+# --- Streams --------------------------------------------------------------------
+# Fachmodule sind geprüfter Projektcode, siehe apps/dashboards/modules.py.
+DASHBOARD_MODULES = ["apps.hydrology.module.MODULE"]
+BROADCAST_PROVIDERS = {"youtube": "apps.youtube.services.provider"}
+STREAMING = {
+    # Leer: Es kann sich kein Runner anmelden.
+    "RUNNER_TOKEN": env.text("RUNNER_TOKEN", ""),
+    # Ohne Verbindung zur Steuerung beendet sich ein Encoder nach dieser Zeit selbst.
+    "LEASE_SECONDS": env.integer("STREAM_LEASE_SECONDS", 60, minimum=15, maximum=600),
+    "LEASE_GRACE_SECONDS": 20,
+}
+
+# --- YouTube --------------------------------------------------------------------
+# Fernet-Schlüssel, durch Komma getrennt; der erste verschlüsselt, alle entschlüsseln.
+CREDENTIALS_KEYS = env.words("CREDENTIALS_KEYS")
+CONTROL_BASE_URL = env.text("CONTROL_BASE_URL", "").rstrip("/")
+_PROVIDER = env.choice("YOUTUBE_PROVIDER", "google", {"google", "test"})
+YOUTUBE = {
+    "TEST_PROVIDER": _PROVIDER == "test",
+    "CLIENT_ID": env.text("GOOGLE_OAUTH_CLIENT_ID", ""),
+    "CLIENT_SECRET": env.text("GOOGLE_OAUTH_CLIENT_SECRET", ""),
+    "REDIRECT_URI": (
+        f"{CONTROL_BASE_URL}/api/control/youtube/callback/" if CONTROL_BASE_URL else ""
+    ),
+    "AUTH_URL": "https://accounts.google.com/o/oauth2/v2/auth",
+    "TOKEN_URL": "https://oauth2.googleapis.com/token",
+    "REVOKE_URL": "https://oauth2.googleapis.com/revoke",
+    "API_URL": "https://www.googleapis.com/youtube/v3",
+    "DAILY_QUOTA": env.integer("YOUTUBE_DAILY_QUOTA", 10000, minimum=100),
+}
+if YOUTUBE["TEST_PROVIDER"]:
+    # Der Testprovider ersetzt nur die Gegenstelle; der Client bleibt derselbe.
+    _simulator = env.text("YOUTUBE_SIMULATOR_URL", "http://youtube-simulator:8090")
+    YOUTUBE |= {
+        "CLIENT_ID": "test-client",
+        "CLIENT_SECRET": "test-secret",
+        "AUTH_URL": env.text("YOUTUBE_SIMULATOR_PUBLIC_URL", _simulator) + "/authorize",
+        "TOKEN_URL": f"{_simulator}/token",
+        "REVOKE_URL": f"{_simulator}/revoke",
+        "API_URL": f"{_simulator}/v3",
+    }
+
 # --- Cache und Jobs -------------------------------------------------------------
 CACHES = {
     "default": {
@@ -152,7 +209,33 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.hydrology.tasks.tick",
         "schedule": 60.0,
         "options": {"expires": 55},
-    }
+    },
+    "streams-tick": {
+        "task": "apps.streams.tasks.tick",
+        "schedule": 10.0,
+        "options": {"expires": 9},
+    },
+    "youtube-tick": {
+        "task": "apps.youtube.tasks.tick",
+        "schedule": 10.0,
+        "options": {"expires": 9},
+    },
+    "control-tick": {
+        "task": "apps.control.tasks.tick",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
+    "retention-tick": {
+        "task": "apps.retention.tasks.tick",
+        "schedule": 600.0,
+        "options": {"expires": 300},
+    },
+}
+# Eigene Warteschlange: Lange Importe dürfen Zeitpläne und Sendungsabgleich nicht aufhalten.
+CELERY_TASK_ROUTES = {
+    "apps.streams.tasks.*": {"queue": "control"},
+    "apps.youtube.tasks.*": {"queue": "control"},
+    "apps.control.tasks.*": {"queue": "control"},
 }
 
 # --- API ------------------------------------------------------------------------
@@ -172,15 +255,24 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Datenstream API",
     "DESCRIPTION": (
-        "Lesende API für Wasserstände der Bundeswasserstraßen (Quelle: PEGELONLINE, WSV). "
-        "Ungeprüfte Rohdaten. Keine amtliche Hochwasserwarnung."
+        "Unter /api/v1/ öffentliche, lesende API für Wasserstände der Bundeswasserstraßen "
+        "(Quelle: PEGELONLINE, WSV). Ungeprüfte Rohdaten. Keine amtliche Hochwasserwarnung. "
+        "Unter /api/control/ die geschützte API des Control Centers (Sitzung und CSRF-Token)."
     ),
     "VERSION": VERSION,
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
-    "ENUM_NAME_OVERRIDES": {},
+    "ENUM_NAME_OVERRIDES": {
+        "JobStateEnum": ["ok", "delayed", "failing", "never"],
+        "SetupState": ["done", "open", "optional"],
+        "RunKind": "apps.streams.models.StreamRun.Kind",
+        "RunState": "apps.streams.models.StreamRun.State",
+        "OperationState": "apps.streams.models.StreamOperation.State",
+        "RetentionRunKind": "apps.retention.models.RetentionRun.Kind",
+        "RetentionRunState": "apps.retention.models.RetentionRun.State",
+    },
 }
 
 LOGGING = {

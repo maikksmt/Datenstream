@@ -1,9 +1,12 @@
 """Zusammenhängender Dashboard-Stand: Kennzahlen, Ranglisten, Fokus und Karte."""
 
+import hashlib
 from collections import Counter
+from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Q
 
 from apps.core import clock
 from apps.dashboards.models import DashboardConfiguration
@@ -21,26 +24,74 @@ FOCUS_REFERENCES = ("MNW", "MW", "MHW", "MTnw", "MThw")
 DASHBOARD_SLUG = "pegel"
 
 
-def _features_key(snapshot_id: str) -> str:
-    return f"hydrology:features:{snapshot_id}"
+@dataclass(frozen=True, slots=True)
+class SnapshotConfig:
+    """Fachliche Auswahl. Alle Ansichten teilen sich dieselben importierten Daten."""
+
+    waters: tuple[str, ...] = ()
+    station_ids: tuple[str, ...] = ()
+    include_tidal: bool = True
+    focus_ids: tuple[str, ...] = ()
+    focus_seconds: int = 30
+    ranking_size: int = 5
+
+    @property
+    def key(self) -> str:
+        return hashlib.sha256(repr(self).encode()).hexdigest()[:16]
 
 
-def get_snapshot() -> dict:
-    data = cache.get(SNAPSHOT_KEY)
+def public_config() -> SnapshotConfig:
+    """Konfiguration des öffentlichen Pegelmonitors."""
+    row = (
+        DashboardConfiguration.objects.filter(slug=DASHBOARD_SLUG).first()
+        or DashboardConfiguration()
+    )
+    return SnapshotConfig(
+        focus_ids=tuple(row.focus_external_ids),
+        focus_seconds=row.focus_seconds,
+        ranking_size=row.ranking_size,
+    )
+
+
+def filtered(rows, config: SnapshotConfig):
+    if config.waters:
+        rows = rows.filter(
+            Q(station__water_body__shortname__in=config.waters)
+            | Q(station__water_body__longname__in=config.waters)
+        )
+    if config.station_ids:
+        rows = rows.filter(station__external_id__in=config.station_ids)
+    if not config.include_tidal:
+        rows = rows.filter(station__tidal_classification="inland")
+    return rows
+
+
+def _snapshot_key(config: SnapshotConfig | None) -> str:
+    return SNAPSHOT_KEY if config is None else f"{SNAPSHOT_KEY}:{config.key}"
+
+
+def _features_key(snapshot_id: str, config: SnapshotConfig | None) -> str:
+    suffix = "" if config is None else f":{config.key}"
+    return f"hydrology:features:{snapshot_id}{suffix}"
+
+
+def get_snapshot(config: SnapshotConfig | None = None) -> dict:
+    """Ohne config der öffentliche Pegelmonitor, sonst die Auswahl eines Streamprofils."""
+    data = cache.get(_snapshot_key(config))
     if data is None:
-        data, features = build()
+        data, features = build(config)
         # Karte zuerst: Wer den Snapshot sieht, soll die passende Karte vorfinden.
-        cache.set(_features_key(data["snapshot_id"]), features, FEATURES_TTL)
-        cache.set(SNAPSHOT_KEY, data, SNAPSHOT_TTL)
+        cache.set(_features_key(data["snapshot_id"], config), features, FEATURES_TTL)
+        cache.set(_snapshot_key(config), data, SNAPSHOT_TTL)
     return data
 
 
-def get_features(snapshot_id: str | None) -> dict:
-    if snapshot_id and (features := cache.get(_features_key(snapshot_id))):
+def get_features(snapshot_id: str | None, config: SnapshotConfig | None = None) -> dict:
+    if snapshot_id and (features := cache.get(_features_key(snapshot_id, config))):
         return features
-    data = get_snapshot()
-    features = cache.get(_features_key(data["snapshot_id"]))
-    return features if features is not None else build()[1]
+    data = get_snapshot(config)
+    features = cache.get(_features_key(data["snapshot_id"], config))
+    return features if features is not None else build(config)[1]
 
 
 def _entry(series, change, now) -> dict:
@@ -66,7 +117,7 @@ def _rank(rows, changes, size, *, key, accept) -> list:
 
 def _focus(rows, changes, config, fallback, now) -> list:
     by_external = {series.station.external_id: series for series in rows}
-    chosen = [by_external[i] for i in config.focus_external_ids if i in by_external]
+    chosen = [by_external[i] for i in config.focus_ids if i in by_external]
     if not chosen:
         chosen = list(dict.fromkeys(series for series, _ in fallback))[:6]
     references: dict = {}
@@ -96,13 +147,10 @@ def _focus(rows, changes, config, fallback, now) -> list:
     return result
 
 
-def build() -> tuple[dict, dict]:
+def build(config: SnapshotConfig | None = None) -> tuple[dict, dict]:
     now = clock.now()
-    config = (
-        DashboardConfiguration.objects.filter(slug=DASHBOARD_SLUG).first()
-        or DashboardConfiguration()
-    )
-    rows = list(water_level_series(now).select_related("station__water_body"))
+    config = config or public_config()
+    rows = list(filtered(water_level_series(now), config).select_related("station__water_body"))
     changes = changes_24h(rows)
     size = config.ranking_size
 

@@ -238,6 +238,13 @@ class MeasurementPageSerializer(serializers.Serializer):
     start = UtcDateTimeField()
     end = UtcDateTimeField()
     equidistance_minutes = serializers.IntegerField(allow_null=True)
+    condensed_before = UtcDateTimeField(
+        allow_null=True,
+        help_text=(
+            "Rohwerte vor diesem Zeitpunkt wurden planmäßig verdichtet und sind nur noch als "
+            "Stunden- oder Tageswerte abrufbar. Keine Lücke der Quelle."
+        ),
+    )
     coverage = CoverageSerializer(help_text="gesamtes Zeitfenster, nicht nur diese Seite")
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
@@ -253,6 +260,7 @@ class BucketSerializer(serializers.Serializer):
     last = ValueField()
     count = serializers.IntegerField()
     expected = serializers.IntegerField(allow_null=True)
+    condensed = serializers.BooleanField()
 
 
 class AggregateSerializer(serializers.Serializer):

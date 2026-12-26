@@ -1,10 +1,1460 @@
 openapi: 3.0.3
 info:
   title: Datenstream API
-  version: 0.1.0
-  description: 'Lesende API für Wasserstände der Bundeswasserstraßen (Quelle: PEGELONLINE,
-    WSV). Ungeprüfte Rohdaten. Keine amtliche Hochwasserwarnung.'
+  version: 0.2.0
+  description: 'Unter /api/v1/ öffentliche, lesende API für Wasserstände der Bundeswasserstraßen
+    (Quelle: PEGELONLINE, WSV). Ungeprüfte Rohdaten. Keine amtliche Hochwasserwarnung.
+    Unter /api/control/ die geschützte API des Control Centers (Sitzung und CSRF-Token).'
 paths:
+  /api/control/audit/:
+    get:
+      operationId: control_audit
+      summary: Auditprotokoll, neueste zuerst
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+        description: Kennung der letzten Zeile
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+          description: ''
+  /api/control/confirm/:
+    post:
+      operationId: control_confirm
+      summary: Passwort für besonders wirksame Aktionen bestätigen (gilt zehn Minuten)
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/control/defaults/:
+    get:
+      operationId: control_defaults
+      summary: Globale Standardwerte
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Configuration'
+          description: ''
+    put:
+      operationId: control_defaults_save
+      summary: Globale Standardwerte speichern
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigurationWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Configuration'
+          description: ''
+  /api/control/emergency-stop/:
+    post:
+      operationId: control_emergency_stop
+      description: 'Ohne Passwortabfrage: Ein Not-Aus darf nicht an einer Rückfrage
+        scheitern.'
+      summary: Alle Sitzungen dieses Systems beenden und Zeitpläne anhalten
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmergencyStop'
+          description: ''
+  /api/control/login/:
+    post:
+      operationId: control_login
+      summary: Anmelden
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/control/logout/:
+    post:
+      operationId: control_logout
+      summary: Abmelden
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/control/options/:
+    get:
+      operationId: control_options
+      summary: Auswahlwerte für Formulare
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Options'
+          description: ''
+  /api/control/options/stations/:
+    get:
+      operationId: control_station_options
+      summary: Stationen suchen
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+        description: externe Kennungen, durch Komma getrennt
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Teil des Namens
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationOptions'
+          description: ''
+  /api/control/overview/:
+    get:
+      operationId: control_overview
+      summary: Übersicht
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+          description: ''
+  /api/control/profiles/:
+    get:
+      operationId: control_profiles
+      summary: Streamprofile
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileList'
+          description: ''
+    post:
+      operationId: control_profile_create
+      summary: Profil anlegen
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/:
+    get:
+      operationId: control_profile
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Ein Profil
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+    patch:
+      operationId: control_profile_update
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Stammdaten ändern
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/archive/:
+    post:
+      operationId: control_profile_archive
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Archivieren oder zurückholen; Sitzungen und Versionen bleiben erhalten
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/configuration/:
+    get:
+      operationId: control_profile_configuration
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Konfiguration
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Configuration'
+          description: ''
+    put:
+      operationId: control_profile_configuration_save
+      description: Sofort wirksame Gruppen übernimmt eine laufende Sitzung automatisch.
+      summary: Neue Konfigurationsversion speichern
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigurationWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Configuration'
+          description: ''
+  /api/control/profiles/{profile_id}/duplicate/:
+    post:
+      operationId: control_profile_duplicate
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Profil mit eigener Konfiguration kopieren (ohne Zeitpläne und Freigaben)
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProfileRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/export/:
+    get:
+      operationId: control_profile_export
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Konfiguration ohne Zugangsdaten und Ziel exportieren
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileExport'
+          description: ''
+  /api/control/profiles/{profile_id}/go-live/:
+    post:
+      operationId: control_go_live
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Vorbereitete Sendung live schalten
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+          description: ''
+  /api/control/profiles/{profile_id}/grants/:
+    get:
+      operationId: control_profile_grants
+      description: Freigaben je Benutzer; nur für Administratoren.
+      summary: Freigaben
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantList'
+          description: ''
+    put:
+      operationId: control_profile_grants_replace
+      description: Freigaben je Benutzer; nur für Administratoren.
+      summary: Freigaben ersetzen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantListRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantList'
+          description: ''
+  /api/control/profiles/{profile_id}/live/:
+    patch:
+      operationId: control_live
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Wartungsbild und Rotation; wirkt sofort
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLiveControlRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/profiles/{profile_id}/preview/dashboard/:
+    get:
+      operationId: control_preview_dashboard
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: 'Vorschau: Anzeigestand'
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/control/profiles/{profile_id}/preview/features/:
+    get:
+      operationId: control_preview_features
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: 'Vorschau: Karte zum Anzeigestand'
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: snapshot
+        schema:
+          type: string
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/control/profiles/{profile_id}/preview/state/:
+    get:
+      operationId: control_preview_state
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: 'Vorschau: Anzeigeeinstellungen'
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/control/profiles/{profile_id}/readiness/:
+    get:
+      operationId: control_readiness
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Voraussetzungen eines Starts
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - broadcast
+          - local_test
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+          description: ''
+  /api/control/profiles/{profile_id}/restart/:
+    post:
+      operationId: control_restart
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Browser und Encoder innerhalb derselben Sitzung neu starten
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+          description: ''
+  /api/control/profiles/{profile_id}/revisions/:
+    get:
+      operationId: control_profile_revisions
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Letzte 50 Konfigurationsversionen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionList'
+          description: ''
+  /api/control/profiles/{profile_id}/revisions/{number}/restore/:
+    post:
+      operationId: control_profile_restore
+      description: Bereits ausgeführte externe Aktionen werden dadurch nicht rückgängig.
+      summary: Ältere Version als neue Version speichern
+      parameters:
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Configuration'
+          description: ''
+  /api/control/profiles/{profile_id}/runs/:
+    get:
+      operationId: control_runs
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Letzte 30 Sitzungen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunList'
+          description: ''
+  /api/control/profiles/{profile_id}/schedules/:
+    get:
+      operationId: control_schedules
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Zeitpläne eines Profils
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleList'
+          description: ''
+    post:
+      operationId: control_schedule_create
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Zeitplan anlegen (zunächst inaktiv)
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          description: ''
+  /api/control/profiles/{profile_id}/schedules/{schedule_id}/:
+    put:
+      operationId: control_schedule_update
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Zeitplan ändern; eine bestehende Freigabe entfällt
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: schedule_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          description: ''
+    delete:
+      operationId: control_schedule_delete
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Zeitplan löschen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: schedule_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/control/profiles/{profile_id}/schedules/{schedule_id}/enable/:
+    post:
+      operationId: control_schedule_enable
+      description: Freigegebene externe Termine starten ohne weitere Rückfrage.
+      summary: Zeitplan freigeben oder abschalten
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: schedule_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleEnableRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          description: ''
+  /api/control/profiles/{profile_id}/start/:
+    post:
+      operationId: control_start
+      description: Externe Sendungen verlangen das Recht zum Senden und eine Bestätigung.
+      summary: Sitzung starten (asynchron)
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+          description: ''
+  /api/control/profiles/{profile_id}/stop/:
+    post:
+      operationId: control_stop
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Sitzung dauerhaft beenden (asynchron)
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+          description: ''
+  /api/control/profiles/{profile_id}/youtube/broadcasts/:
+    get:
+      operationId: control_youtube_upcoming
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Vorhandene geplante Sendungen des Kanals
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpcomingList'
+          description: ''
+    post:
+      operationId: control_youtube_assign
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Vorhandene Sendung für den nächsten Start auswählen oder abwählen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpcomingList'
+          description: ''
+  /api/control/profiles/{profile_id}/youtube/metadata/:
+    post:
+      operationId: control_youtube_metadata
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Gespeicherte Metadaten in die laufende Sendung übertragen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/control/profiles/{profile_id}/youtube/recheck/:
+    post:
+      operationId: control_youtube_recheck
+      description: Ansicht zu genau einem Profil mit Prüfung der Objektzugehörigkeit.
+      summary: Ungeklärten Zustand der letzten Sendung erneut abgleichen
+      parameters:
+      - in: path
+        name: profile_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/control/profiles/import/:
+    post:
+      operationId: control_profile_import
+      summary: Exportiertes Profil als neues Profil anlegen
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileExportRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSummary'
+          description: ''
+  /api/control/retention/:
+    get:
+      operationId: control_retention
+      summary: Aufbewahrungsrichtlinie
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retention'
+          description: ''
+    put:
+      operationId: control_retention_save
+      summary: Fristen ändern; eine Verkürzung nimmt die Freigabe zurück
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retention'
+          description: ''
+  /api/control/retention/activate/:
+    post:
+      operationId: control_retention_activate
+      summary: Löschung nach geprüftem Probelauf freigeben
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retention'
+          description: ''
+  /api/control/retention/deactivate/:
+    post:
+      operationId: control_retention_deactivate
+      summary: Löschung sofort anhalten
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retention'
+          description: ''
+  /api/control/retention/dry-run/:
+    post:
+      operationId: control_retention_dry_run
+      description: Mit values werden noch nicht gespeicherte Fristen durchgerechnet.
+      summary: Löschumfang berechnen, ohne etwas zu löschen
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DryRunRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionRun'
+          description: ''
+  /api/control/runs/{run_id}/:
+    get:
+      operationId: control_run
+      summary: Sitzung mit Protokoll
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunDetail'
+          description: ''
+  /api/control/runs/{run_id}/image/:
+    get:
+      operationId: control_run_image
+      summary: Jüngstes Standbild aus dem Encoder
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/control/schedules/pause/:
+    post:
+      operationId: control_schedules_pause
+      summary: Alle Zeitpläne anhalten oder fortsetzen
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PauseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pause'
+          description: ''
+  /api/control/session/:
+    get:
+      operationId: control_session
+      summary: Anmeldestand und CSRF-Token
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/control/setup/:
+    get:
+      operationId: control_setup
+      summary: Einrichtung und Bereitschaft
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setup'
+          description: ''
+  /api/control/sources/:
+    get:
+      operationId: control_sources
+      summary: Datenquellen
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+          description: ''
+  /api/control/sources/{slug}/enable/:
+    post:
+      operationId: control_source_enable
+      summary: Importe anhalten oder fortsetzen; laufende Streams zeigen dann alternde
+        Werte
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceEnableRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataSource'
+          description: ''
+  /api/control/sources/{slug}/runs/:
+    get:
+      operationId: control_import_runs
+      summary: Letzte 50 Importläufe
+      parameters:
+      - in: query
+        name: failed
+        schema:
+          type: boolean
+        description: nur mit Fehlern
+      - in: query
+        name: job
+        schema:
+          type: string
+          enum:
+          - catalog
+          - current
+          - history
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportRunList'
+          description: ''
+  /api/control/sources/{slug}/sync/:
+    post:
+      operationId: control_source_sync
+      summary: Import einreihen; das gemeinsame Abrufbudget gilt weiter
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queued'
+          description: ''
+  /api/control/system/:
+    get:
+      operationId: control_system
+      summary: System und Prozesse
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+  /api/control/system/parallel/:
+    put:
+      operationId: control_parallel
+      summary: Höchstzahl gleichzeitiger Streams
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParallelRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capacity'
+          description: ''
+  /api/control/youtube/:
+    get:
+      operationId: control_youtube
+      summary: YouTube-Anbindung
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTube'
+          description: ''
+  /api/control/youtube/connect/:
+    post:
+      operationId: control_youtube_connect
+      summary: Autorisierung bei Google beginnen
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Authorization'
+          description: ''
+  /api/control/youtube/connections/{connection_id}/disconnect/:
+    post:
+      operationId: control_youtube_disconnect
+      description: Videos und Sendungen auf YouTube bleiben unverändert.
+      summary: Zugriff widerrufen und lokale YouTube-Daten löschen
+      parameters:
+      - in: path
+        name: connection_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disconnect'
+          description: ''
+  /api/control/youtube/connections/{connection_id}/writes/:
+    post:
+      operationId: control_youtube_writes
+      summary: Externe Sendungen für einen Kanal freigeben oder sperren
+      parameters:
+      - in: path
+        name: connection_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - control
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WritesRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTube'
+          description: ''
   /api/v1/dashboards/:
     get:
       operationId: dashboards_list
@@ -164,6 +1614,8 @@ paths:
       operationId: timeseries_aggregates
       description: min/max/mean/first/last und Abdeckung je Gruppe, höchstens 365
         Tage. Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen.
+        condensed kennzeichnet gespeicherte Verdichtungen älterer, gelöschter Messwerte;
+        deren Tage sind Kalendertage in Europe/Berlin.
       summary: Stunden- oder Tageswerte einer Wasserstandsreihe
       parameters:
       - in: query
@@ -283,6 +1735,27 @@ paths:
           description: ''
 components:
   schemas:
+    ActionRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          minLength: 1
+          description: Vom Client je Absicht erzeugt. Wiederholungen wirken nicht
+            erneut.
+          pattern: ^[0-9a-zA-Z-]{8,64}$
+      required:
+      - key
+    ActivateRequest:
+      type: object
+      properties:
+        dry_run_id:
+          type: integer
+        backup_confirmed:
+          type: boolean
+      required:
+      - backup_confirmed
+      - dry_run_id
     Aggregate:
       type: object
       properties:
@@ -315,6 +1788,103 @@ components:
       - start
       - time_series_id
       - unit
+    Allowed:
+      type: object
+      properties:
+        configure:
+          type: boolean
+        operate:
+          type: boolean
+        broadcast:
+          type: boolean
+      required:
+      - broadcast
+      - configure
+      - operate
+    ArchiveRequest:
+      type: object
+      properties:
+        archived:
+          type: boolean
+      required:
+      - archived
+    AssignRequest:
+      type: object
+      properties:
+        broadcast_id:
+          type: string
+          nullable: true
+          minLength: 1
+          pattern: ^[0-9A-Za-z_-]{1,64}$
+      required:
+      - broadcast_id
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        username:
+          type: string
+        action:
+          type: string
+        object_label:
+          type: string
+        result:
+          $ref: '#/components/schemas/ResultEnum'
+        result_label:
+          type: string
+        detail:
+          type: string
+        changes:
+          type: object
+          additionalProperties: {}
+      required:
+      - action
+      - at
+      - changes
+      - detail
+      - id
+      - object_label
+      - result
+      - result_label
+      - username
+    AuditList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_before:
+          type: integer
+          nullable: true
+      required:
+      - next_before
+      - results
+    Authorization:
+      type: object
+      properties:
+        authorization_url:
+          type: string
+      required:
+      - authorization_url
+    Broker:
+      type: object
+      properties:
+        reachable:
+          type: boolean
+        queued:
+          type: object
+          additionalProperties:
+            type: integer
+          nullable: true
+      required:
+      - queued
+      - reachable
     Bucket:
       type: object
       properties:
@@ -347,7 +1917,10 @@ components:
         expected:
           type: integer
           nullable: true
+        condensed:
+          type: boolean
       required:
+      - condensed
       - count
       - expected
       - first
@@ -356,6 +1929,47 @@ components:
       - mean
       - min
       - start
+    Budget:
+      type: object
+      properties:
+        requests_per_minute:
+          type: integer
+        max_concurrency:
+          type: integer
+        next_request_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        paused_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - max_concurrency
+      - next_request_at
+      - paused_until
+      - requests_per_minute
+    Capacity:
+      type: object
+      properties:
+        runners_online:
+          type: integer
+        total:
+          type: integer
+        used:
+          type: integer
+        queued:
+          type: integer
+        limit:
+          type: integer
+      required:
+      - limit
+      - queued
+      - runners_online
+      - total
+      - used
     Change:
       type: object
       properties:
@@ -386,6 +2000,180 @@ components:
       - span_seconds
       - to_measured_at
       - unit
+    Check:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        ok:
+          type: boolean
+          nullable: true
+        detail:
+          type: string
+        blocking:
+          type: boolean
+      required:
+      - blocking
+      - detail
+      - key
+      - label
+      - ok
+    Condensed:
+      type: object
+      properties:
+        days:
+          type: integer
+        oldest:
+          type: string
+          format: date
+          nullable: true
+        newest:
+          type: string
+          format: date
+          nullable: true
+        open_days:
+          type: integer
+        failed_days:
+          type: integer
+        deleted_days:
+          type: integer
+      required:
+      - days
+      - deleted_days
+      - failed_days
+      - newest
+      - oldest
+      - open_days
+    Configuration:
+      type: object
+      properties:
+        revision:
+          type: integer
+        overrides:
+          type: object
+          additionalProperties: {}
+        defaults:
+          type: object
+          additionalProperties: {}
+          description: wirksame Werte ohne Abweichungen des Profils
+        effective:
+          type: object
+          additionalProperties: {}
+        effects:
+          type: object
+          additionalProperties:
+            enum:
+            - immediate
+            - renderer_restart
+            - new_broadcast
+            type: string
+            description: |-
+              * `immediate` - wirkt sofort
+              * `renderer_restart` - nach Encoder-Neustart
+              * `new_broadcast` - erst mit der nächsten Sendung
+        pending_effects:
+          type: object
+          additionalProperties:
+            enum:
+            - immediate
+            - renderer_restart
+            - new_broadcast
+            type: string
+            description: |-
+              * `immediate` - wirkt sofort
+              * `renderer_restart` - nach Encoder-Neustart
+              * `new_broadcast` - erst mit der nächsten Sendung
+      required:
+      - defaults
+      - effective
+      - effects
+      - overrides
+      - pending_effects
+      - revision
+    ConfigurationWriteRequest:
+      type: object
+      properties:
+        expected_revision:
+          type: integer
+          minimum: 0
+        overrides:
+          type: object
+          additionalProperties: {}
+        note:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - expected_revision
+      - overrides
+    ConfirmRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - password
+    Connection:
+      type: object
+      properties:
+        id:
+          type: integer
+        channel_title:
+          type: string
+        channel_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ConnectionStatusEnum'
+        status_detail:
+          type: string
+        writes_enabled:
+          type: boolean
+        connected_at:
+          type: string
+          format: date-time
+          readOnly: true
+        verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - channel_id
+      - channel_title
+      - connected_at
+      - id
+      - status
+      - status_detail
+      - verified_at
+      - writes_enabled
+    ConnectionStatusEnum:
+      enum:
+      - connected
+      - reauth_required
+      type: string
+      description: |-
+        * `connected` - connected
+        * `reauth_required` - reauth_required
+    Container:
+      type: object
+      properties:
+        cpu_percent:
+          type: number
+          format: double
+          nullable: true
+        memory_bytes:
+          type: integer
+          nullable: true
+        memory_limit:
+          type: integer
+          nullable: true
+      required:
+      - cpu_percent
+      - memory_bytes
+      - memory_limit
     Counts:
       type: object
       properties:
@@ -423,6 +2211,37 @@ components:
       required:
       - count
       - expected
+    Cursor:
+      type: object
+      properties:
+        expected:
+          type: integer
+        ready:
+          type: integer
+        complete:
+          type: boolean
+        oldest_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        newest_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        with_error:
+          type: integer
+        unit_conflicts:
+          type: integer
+      required:
+      - complete
+      - expected
+      - newest_until
+      - oldest_until
+      - ready
+      - unit_conflicts
+      - with_error
     Dashboard:
       type: object
       properties:
@@ -519,6 +2338,32 @@ components:
       - path
       - slug
       - title
+    DataFreshness:
+      type: object
+      properties:
+        stations:
+          type: integer
+        fresh:
+          type: integer
+        newest_measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        age_seconds:
+          type: integer
+          nullable: true
+        last_import_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - age_seconds
+      - fresh
+      - last_import_at
+      - newest_measured_at
+      - stations
     DataModeEnum:
       enum:
       - live
@@ -527,6 +2372,139 @@ components:
       description: |-
         * `live` - live
         * `demo` - demo
+    DataSource:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        is_demo:
+          type: boolean
+        enabled:
+          type: boolean
+        importable:
+          type: boolean
+        blocked_reason:
+          type: string
+        documentation_url:
+          type: string
+        license_name:
+          type: string
+        fresh:
+          type: integer
+        stale:
+          type: integer
+        unknown:
+          type: integer
+        freshness_rule:
+          type: string
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportJob'
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        budget:
+          $ref: '#/components/schemas/Budget'
+        gaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/Gap'
+        gap_count:
+          type: integer
+      required:
+      - blocked_reason
+      - budget
+      - cursor
+      - documentation_url
+      - enabled
+      - fresh
+      - freshness_rule
+      - gap_count
+      - gaps
+      - importable
+      - is_demo
+      - jobs
+      - license_name
+      - name
+      - slug
+      - stale
+      - unknown
+    DataSummary:
+      type: object
+      properties:
+        system_state:
+          $ref: '#/components/schemas/SystemStateEnum'
+        source_enabled:
+          type: boolean
+        stations:
+          type: integer
+        measurement_rows:
+          type: integer
+          nullable: true
+          description: Schätzung von PostgreSQL
+        imports_24h:
+          $ref: '#/components/schemas/ImportCounts'
+        last_import_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - imports_24h
+      - last_import_at
+      - measurement_rows
+      - source_enabled
+      - stations
+      - system_state
+    Database:
+      type: object
+      properties:
+        total_bytes:
+          type: integer
+        tables:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Table'
+      required:
+      - tables
+      - total_bytes
+    DesiredStateEnum:
+      enum:
+      - stopped
+      - running
+      type: string
+      description: |-
+        * `stopped` - aus
+        * `running` - an
+    Disconnect:
+      type: object
+      properties:
+        revoked:
+          type: boolean
+        detail:
+          type: string
+      required:
+      - detail
+      - revoked
+    DryRunRequest:
+      type: object
+      properties:
+        values:
+          $ref: '#/components/schemas/PolicyValuesRequest'
+    EmergencyStop:
+      type: object
+      properties:
+        stopped:
+          type: array
+          items:
+            type: string
+        schedules_paused:
+          type: boolean
+      required:
+      - schedules_paused
+      - stopped
     Error:
       type: object
       properties:
@@ -544,6 +2522,38 @@ components:
       - code
       - detail
       - request_id
+    Event:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        source:
+          type: string
+        message:
+          type: string
+      required:
+      - at
+      - level
+      - message
+      - source
+    ExternalEnum:
+      enum:
+      - pending
+      - open
+      - closed
+      - unused
+      - unknown
+      type: string
+      description: |-
+        * `pending` - pending
+        * `open` - open
+        * `closed` - closed
+        * `unused` - unused
+        * `unknown` - unknown
     Feature:
       type: object
       properties:
@@ -675,6 +2685,11 @@ components:
       - references
       - station
       - suitable
+    FormatEnum:
+      enum:
+      - datenstream-profile-1
+      type: string
+      description: '* `datenstream-profile-1` - datenstream-profile-1'
     FreshnessEnum:
       enum:
       - fresh
@@ -685,6 +2700,134 @@ components:
         * `fresh` - fresh
         * `stale` - stale
         * `unknown` - unknown
+    Gap:
+      type: object
+      properties:
+        station:
+          type: string
+        start:
+          type: string
+          format: date-time
+          readOnly: true
+        end:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - end
+      - start
+      - station
+    Grant:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 150
+        configure:
+          type: boolean
+          default: false
+        operate:
+          type: boolean
+          default: false
+        broadcast:
+          type: boolean
+          default: false
+      required:
+      - username
+    GrantList:
+      type: object
+      properties:
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
+      required:
+      - grants
+    GrantListRequest:
+      type: object
+      properties:
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantRequest'
+      required:
+      - grants
+    GrantRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        configure:
+          type: boolean
+          default: false
+        operate:
+          type: boolean
+          default: false
+        broadcast:
+          type: boolean
+          default: false
+      required:
+      - username
+    Growth:
+      type: object
+      properties:
+        bytes_per_day:
+          type: integer
+          nullable: true
+        bytes_in_365_days:
+          type: integer
+          nullable: true
+        basis_days:
+          type: number
+          format: double
+        samples:
+          type: integer
+        method:
+          type: string
+      required:
+      - basis_days
+      - bytes_in_365_days
+      - bytes_per_day
+      - method
+      - samples
+    HealthIssue:
+      type: object
+      properties:
+        severity:
+          type: string
+        reason:
+          type: string
+      required:
+      - reason
+      - severity
+    Heartbeat:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ok:
+          type: boolean
+      required:
+      - at
+      - ok
+    Heartbeats:
+      type: object
+      properties:
+        beat:
+          $ref: '#/components/schemas/Heartbeat'
+        worker:
+          $ref: '#/components/schemas/Heartbeat'
+        control_worker:
+          $ref: '#/components/schemas/Heartbeat'
+      required:
+      - beat
+      - control_worker
+      - worker
     HistoryCoverage:
       type: object
       properties:
@@ -699,6 +2842,163 @@ components:
       - complete
       - expected
       - ready
+    Host:
+      type: object
+      properties:
+        cpu_count:
+          type: integer
+          nullable: true
+        load_1m:
+          type: number
+          format: double
+          nullable: true
+        memory_total:
+          type: integer
+          nullable: true
+        memory_available:
+          type: integer
+          nullable: true
+        disk_total:
+          type: integer
+          nullable: true
+        disk_free:
+          type: integer
+          nullable: true
+      required:
+      - cpu_count
+      - disk_free
+      - disk_total
+      - load_1m
+      - memory_available
+      - memory_total
+    ImportCounts:
+      type: object
+      properties:
+        total:
+          type: integer
+        failed:
+          type: integer
+        partial:
+          type: integer
+        running:
+          type: integer
+      required:
+      - failed
+      - partial
+      - running
+      - total
+    ImportError:
+      type: object
+      properties:
+        subject:
+          type: string
+        message:
+          type: string
+      required:
+      - message
+      - subject
+    ImportJob:
+      type: object
+      properties:
+        job:
+          $ref: '#/components/schemas/JobEnum'
+        label:
+          type: string
+        state:
+          $ref: '#/components/schemas/JobStateEnum'
+        running:
+          type: boolean
+        interval_seconds:
+          type: integer
+        last_success_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        next_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - interval_seconds
+      - job
+      - label
+      - last_success_at
+      - next_due_at
+      - running
+      - state
+    ImportRun:
+      type: object
+      properties:
+        id:
+          type: integer
+        job:
+          type: string
+        job_label:
+          type: string
+        status:
+          $ref: '#/components/schemas/ImportRunStatusEnum'
+        status_label:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        duration_seconds:
+          type: number
+          format: double
+          nullable: true
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        error_count:
+          type: integer
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportError'
+      required:
+      - counts
+      - duration_seconds
+      - error_count
+      - errors
+      - finished_at
+      - id
+      - job
+      - job_label
+      - started_at
+      - status
+      - status_label
+    ImportRunList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRun'
+      required:
+      - results
+    ImportRunStatusEnum:
+      enum:
+      - running
+      - succeeded
+      - partial
+      - failed
+      - interrupted
+      type: string
+      description: |-
+        * `running` - running
+        * `succeeded` - succeeded
+        * `partial` - partial
+        * `failed` - failed
+        * `interrupted` - interrupted
     Imports:
       type: object
       properties:
@@ -712,11 +3012,21 @@ components:
       - catalog
       - current
       - history
+    JobEnum:
+      enum:
+      - catalog
+      - current
+      - history
+      type: string
+      description: |-
+        * `catalog` - catalog
+        * `current` - current
+        * `history` - history
     JobState:
       type: object
       properties:
         state:
-          $ref: '#/components/schemas/StateEnum'
+          $ref: '#/components/schemas/JobStateEnum'
         last_success_at:
           type: string
           format: date-time
@@ -725,6 +3035,18 @@ components:
       required:
       - last_success_at
       - state
+    JobStateEnum:
+      enum:
+      - ok
+      - delayed
+      - failing
+      - never
+      type: string
+      description: |-
+        * `ok` - ok
+        * `delayed` - delayed
+        * `failing` - failing
+        * `never` - never
     Level:
       type: object
       properties:
@@ -792,6 +3114,30 @@ components:
       - time_series_id
       - unit
       - value
+    LevelEnum:
+      enum:
+      - info
+      - warning
+      - error
+      type: string
+      description: |-
+        * `info` - info
+        * `warning` - warning
+        * `error` - error
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - password
+      - username
     Measurement:
       type: object
       properties:
@@ -827,6 +3173,13 @@ components:
         equidistance_minutes:
           type: integer
           nullable: true
+        condensed_before:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: Rohwerte vor diesem Zeitpunkt wurden planmäßig verdichtet und
+            sind nur noch als Stunden- oder Tageswerte abrufbar. Keine Lücke der Quelle.
         coverage:
           allOf:
           - $ref: '#/components/schemas/Coverage'
@@ -844,6 +3197,7 @@ components:
           items:
             $ref: '#/components/schemas/Measurement'
       required:
+      - condensed_before
       - coverage
       - data_mode
       - end
@@ -854,6 +3208,156 @@ components:
       - start
       - time_series_id
       - unit
+    Module:
+      type: object
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        is_test:
+          type: boolean
+      required:
+      - description
+      - is_test
+      - key
+      - title
+    NewProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - name
+      - slug
+    Occurrence:
+      type: object
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+        detail:
+          type: string
+      required:
+      - detail
+      - starts_at
+      - state
+    Operation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        state:
+          $ref: '#/components/schemas/OperationState'
+        detail:
+          type: string
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - detail
+      - finished_at
+      - id
+      - kind
+      - run_id
+      - state
+    OperationState:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - superseded
+      type: string
+      description: |-
+        * `pending` - in Arbeit
+        * `succeeded` - erfolgreich
+        * `failed` - fehlgeschlagen
+        * `superseded` - überholt
+    Options:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Module'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Target'
+        waters:
+          type: array
+          items:
+            type: string
+        defaults_revision:
+          type: integer
+      required:
+      - defaults_revision
+      - modules
+      - targets
+      - waters
+    Overview:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        streams:
+          $ref: '#/components/schemas/StreamCounts'
+        capacity:
+          $ref: '#/components/schemas/Capacity'
+        data:
+          $ref: '#/components/schemas/DataSummary'
+        database_bytes:
+          type: integer
+        schedules_paused:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSummary'
+      required:
+      - capacity
+      - data
+      - data_mode
+      - database_bytes
+      - generated_at
+      - profiles
+      - schedules_paused
+      - streams
+      - warnings
     PaginatedStationListItemList:
       type: object
       required:
@@ -877,6 +3381,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StationListItem'
+    ParallelRequest:
+      type: object
+      properties:
+        max_parallel:
+          type: integer
+          maximum: 16
+          minimum: 1
+      required:
+      - max_parallel
+    PatchedLiveControlRequest:
+      type: object
+      properties:
+        maintenance:
+          type: boolean
+        rotation_paused:
+          type: boolean
+    PatchedProfileUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 300
+        enabled:
+          type: boolean
+        restricted:
+          type: boolean
+        target_id:
+          type: integer
+          nullable: true
+    Pause:
+      type: object
+      properties:
+        paused:
+          type: boolean
+      required:
+      - paused
+    PauseRequest:
+      type: object
+      properties:
+        paused:
+          type: boolean
+      required:
+      - paused
     Point:
       type: object
       properties:
@@ -898,6 +3449,378 @@ components:
       - Point
       type: string
       description: '* `Point` - Point'
+    PolicyValues:
+      type: object
+      properties:
+        raw_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        hourly_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        daily_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        import_days:
+          type: integer
+          maximum: 36500
+          minimum: 7
+        technical_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+        audit_days:
+          type: integer
+          maximum: 36500
+          minimum: 30
+        artifact_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+      required:
+      - artifact_days
+      - audit_days
+      - daily_days
+      - hourly_days
+      - import_days
+      - raw_days
+      - technical_days
+    PolicyValuesRequest:
+      type: object
+      properties:
+        raw_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        hourly_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        daily_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        import_days:
+          type: integer
+          maximum: 36500
+          minimum: 7
+        technical_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+        audit_days:
+          type: integer
+          maximum: 36500
+          minimum: 30
+        artifact_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+      required:
+      - artifact_days
+      - audit_days
+      - daily_days
+      - hourly_days
+      - import_days
+      - raw_days
+      - technical_days
+    PolicyWriteRequest:
+      type: object
+      properties:
+        raw_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        hourly_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        daily_days:
+          type: integer
+          maximum: 36500
+          minimum: 35
+        import_days:
+          type: integer
+          maximum: 36500
+          minimum: 7
+        technical_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+        audit_days:
+          type: integer
+          maximum: 36500
+          minimum: 30
+        artifact_days:
+          type: integer
+          maximum: 36500
+          minimum: 1
+        expected_version:
+          type: integer
+      required:
+      - artifact_days
+      - audit_days
+      - daily_days
+      - expected_version
+      - hourly_days
+      - import_days
+      - raw_days
+      - technical_days
+    ProfileCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        module:
+          type: string
+          minLength: 1
+          maxLength: 50
+        description:
+          type: string
+          default: ''
+          maxLength: 300
+        restricted:
+          type: boolean
+          default: false
+      required:
+      - module
+      - name
+      - slug
+    ProfileExport:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        name:
+          type: string
+          maxLength: 100
+        slug:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+          default: ''
+          maxLength: 300
+        module:
+          type: string
+          maxLength: 50
+        overrides:
+          type: object
+          additionalProperties: {}
+      required:
+      - format
+      - module
+      - name
+      - overrides
+      - slug
+    ProfileExportRequest:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+          default: ''
+          maxLength: 300
+        module:
+          type: string
+          minLength: 1
+          maxLength: 50
+        overrides:
+          type: object
+          additionalProperties: {}
+      required:
+      - format
+      - module
+      - name
+      - overrides
+      - slug
+    ProfileList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSummary'
+      required:
+      - results
+    ProfileSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        module:
+          type: string
+        module_title:
+          type: string
+        component:
+          type: string
+        source:
+          type: string
+          nullable: true
+        title:
+          type: string
+          description: Titel in der Videoansicht
+        target:
+          allOf:
+          - $ref: '#/components/schemas/Target'
+          nullable: true
+        enabled:
+          type: boolean
+        archived:
+          type: boolean
+        restricted:
+          type: boolean
+        desired_state:
+          $ref: '#/components/schemas/DesiredStateEnum'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ProfileSummaryStatusEnum'
+          description: |-
+            Zusammenfassung; live nur mit bestätigtem Livezustand der Plattform
+
+            * `configured` - configured
+            * `ready` - ready
+            * `queued` - queued
+            * `preparing` - preparing
+            * `starting` - starting
+            * `local_test` - local_test
+            * `encoding` - encoding
+            * `preview` - preview
+            * `live` - live
+            * `stopping` - stopping
+            * `failed` - failed
+            * `authorization_required` - authorization_required
+            * `disabled` - disabled
+        status_label:
+          type: string
+        maintenance:
+          type: boolean
+        rotation_paused:
+          type: boolean
+        revision:
+          type: integer
+        data:
+          $ref: '#/components/schemas/DataFreshness'
+        run:
+          allOf:
+          - $ref: '#/components/schemas/Run'
+          nullable: true
+          description: Aktive Sitzung
+        last_run:
+          allOf:
+          - $ref: '#/components/schemas/Run'
+          nullable: true
+          description: Letzte beendete Sitzung
+        pending_operation:
+          allOf:
+          - $ref: '#/components/schemas/Operation'
+          nullable: true
+        pending_effects:
+          type: object
+          additionalProperties:
+            enum:
+            - immediate
+            - renderer_restart
+            - new_broadcast
+            type: string
+            description: |-
+              * `immediate` - wirkt sofort
+              * `renderer_restart` - nach Encoder-Neustart
+              * `new_broadcast` - erst mit der nächsten Sendung
+          description: Gespeicherte Änderungen, die in der laufenden Sitzung noch
+            nicht wirken
+        next_start_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        allowed:
+          $ref: '#/components/schemas/Allowed'
+      required:
+      - allowed
+      - archived
+      - component
+      - data
+      - description
+      - desired_state
+      - enabled
+      - id
+      - last_run
+      - maintenance
+      - module
+      - module_title
+      - name
+      - next_start_at
+      - pending_effects
+      - pending_operation
+      - restricted
+      - revision
+      - rotation_paused
+      - run
+      - slug
+      - source
+      - status
+      - status_label
+      - target
+      - title
+    ProfileSummaryStatusEnum:
+      enum:
+      - configured
+      - ready
+      - queued
+      - preparing
+      - starting
+      - local_test
+      - encoding
+      - preview
+      - live
+      - stopping
+      - failed
+      - authorization_required
+      - disabled
+      type: string
+      description: |-
+        * `configured` - configured
+        * `ready` - ready
+        * `queued` - queued
+        * `preparing` - preparing
+        * `starting` - starting
+        * `local_test` - local_test
+        * `encoding` - encoding
+        * `preview` - preview
+        * `live` - live
+        * `stopping` - stopping
+        * `failed` - failed
+        * `authorization_required` - authorization_required
+        * `disabled` - disabled
     QualityEnum:
       enum:
       - unverified
@@ -910,6 +3833,39 @@ components:
         * `disturbed` - disturbed
         * `missing` - missing
         * `unit_conflict` - unit_conflict
+    Queued:
+      type: object
+      properties:
+        queued:
+          type: boolean
+        detail:
+          type: string
+      required:
+      - detail
+      - queued
+    Quota:
+      type: object
+      properties:
+        used:
+          type: integer
+          description: lokal gezählte Schätzung
+        limit:
+          type: integer
+        exhausted:
+          type: boolean
+        statistics_available:
+          type: boolean
+        polling_available:
+          type: boolean
+        control_available:
+          type: boolean
+      required:
+      - control_available
+      - exhausted
+      - limit
+      - polling_available
+      - statistics_available
+      - used
     RankingEntry:
       type: object
       properties:
@@ -943,6 +3899,21 @@ components:
       - falling
       - rising
       - tidal
+    Readiness:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/RunKind'
+        startable:
+          type: boolean
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Check'
+      required:
+      - checks
+      - kind
+      - startable
     Reference:
       type: object
       properties:
@@ -1002,6 +3973,528 @@ components:
       description: |-
         * `hour` - hour
         * `day` - day
+    ResultEnum:
+      enum:
+      - ok
+      - rejected
+      - failed
+      type: string
+      description: |-
+        * `ok` - ok
+        * `rejected` - rejected
+        * `failed` - failed
+    Retention:
+      type: object
+      properties:
+        version:
+          type: integer
+        values:
+          $ref: '#/components/schemas/PolicyValues'
+        defaults:
+          $ref: '#/components/schemas/PolicyValues'
+        active:
+          type: boolean
+        activated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        activated_by:
+          type: string
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          readOnly: true
+        condensed:
+          $ref: '#/components/schemas/Condensed'
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionRun'
+      required:
+      - activated_at
+      - activated_by
+      - active
+      - condensed
+      - defaults
+      - next_run_at
+      - runs
+      - values
+      - version
+    RetentionRun:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/RetentionRunKind'
+        kind_label:
+          type: string
+        state:
+          $ref: '#/components/schemas/RetentionRunState'
+        state_label:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        policy:
+          type: object
+          additionalProperties:
+            type: integer
+        report:
+          type: object
+          additionalProperties: {}
+        error:
+          type: string
+      required:
+      - error
+      - finished_at
+      - id
+      - kind
+      - kind_label
+      - policy
+      - report
+      - started_at
+      - state
+      - state_label
+    RetentionRunKind:
+      enum:
+      - dry_run
+      - condense
+      - execute
+      type: string
+      description: |-
+        * `dry_run` - Probelauf
+        * `condense` - Verdichtung
+        * `execute` - Verdichtung und Löschung
+    RetentionRunState:
+      enum:
+      - running
+      - succeeded
+      - partial
+      - failed
+      type: string
+      description: |-
+        * `running` - läuft
+        * `succeeded` - erfolgreich
+        * `partial` - noch nicht vollständig
+        * `failed` - fehlgeschlagen
+    Revision:
+      type: object
+      properties:
+        number:
+          type: integer
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+          nullable: true
+        changes:
+          type: object
+          additionalProperties: {}
+      required:
+      - changes
+      - created_at
+      - note
+      - number
+    RevisionList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Revision'
+      required:
+      - results
+    Run:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/RunKind'
+        state:
+          $ref: '#/components/schemas/RunState'
+        state_label:
+          type: string
+        active:
+          type: boolean
+        trigger:
+          type: string
+        requested_by:
+          type: string
+          nullable: true
+        start_revision:
+          type: integer
+        applied_revision:
+          type: integer
+        defaults_revision:
+          type: integer
+        runner:
+          type: string
+          nullable: true
+        encoder_restarts:
+          type: integer
+        resumes:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        end_reason:
+          type: string
+        error:
+          type: string
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            nullable: true
+        probe:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        youtube:
+          allOf:
+          - $ref: '#/components/schemas/YouTubeState'
+          nullable: true
+          readOnly: true
+      required:
+      - active
+      - applied_revision
+      - created_at
+      - defaults_revision
+      - encoder_restarts
+      - end_reason
+      - ended_at
+      - ends_at
+      - error
+      - id
+      - kind
+      - metrics
+      - probe
+      - resumes
+      - runner
+      - start_revision
+      - started_at
+      - state
+      - state_label
+      - trigger
+      - youtube
+    RunDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/RunKind'
+        state:
+          $ref: '#/components/schemas/RunState'
+        state_label:
+          type: string
+        active:
+          type: boolean
+        trigger:
+          type: string
+        requested_by:
+          type: string
+          nullable: true
+        start_revision:
+          type: integer
+        applied_revision:
+          type: integer
+        defaults_revision:
+          type: integer
+        runner:
+          type: string
+          nullable: true
+        encoder_restarts:
+          type: integer
+        resumes:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        end_reason:
+          type: string
+        error:
+          type: string
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            nullable: true
+        probe:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        youtube:
+          allOf:
+          - $ref: '#/components/schemas/YouTubeState'
+          nullable: true
+          readOnly: true
+        profile_id:
+          type: string
+          format: uuid
+        config:
+          type: object
+          additionalProperties: {}
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+      required:
+      - active
+      - applied_revision
+      - config
+      - created_at
+      - defaults_revision
+      - encoder_restarts
+      - end_reason
+      - ended_at
+      - ends_at
+      - error
+      - events
+      - id
+      - kind
+      - metrics
+      - probe
+      - profile_id
+      - resumes
+      - runner
+      - start_revision
+      - started_at
+      - state
+      - state_label
+      - trigger
+      - youtube
+    RunKind:
+      enum:
+      - local_test
+      - broadcast
+      type: string
+      description: |-
+        * `local_test` - lokaler Test
+        * `broadcast` - externe Sendung
+    RunList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Run'
+      required:
+      - results
+    RunState:
+      enum:
+      - preparing
+      - queued
+      - starting
+      - running
+      - stopping
+      - ended
+      - failed
+      - interrupted
+      type: string
+      description: |-
+        * `preparing` - wird vorbereitet
+        * `queued` - wartet auf Runner
+        * `starting` - startet
+        * `running` - sendet Video
+        * `stopping` - stoppt
+        * `ended` - beendet
+        * `failed` - gestört
+        * `interrupted` - unterbrochen
+    Runner:
+      type: object
+      properties:
+        name:
+          type: string
+        online:
+          type: boolean
+        version:
+          type: string
+        capacity:
+          type: integer
+        active_runs:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        heartbeat_at:
+          type: string
+          format: date-time
+          readOnly: true
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            nullable: true
+      required:
+      - active_runs
+      - capacity
+      - heartbeat_at
+      - metrics
+      - name
+      - online
+      - started_at
+      - version
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/RunKind'
+        date:
+          type: string
+          format: date
+          nullable: true
+        weekdays:
+          type: array
+          items:
+            type: integer
+        start_time:
+          type: string
+          format: time
+        duration_minutes:
+          type: integer
+        enabled:
+          type: boolean
+        approved_by:
+          type: string
+          nullable: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        upcoming:
+          type: array
+          items:
+            type: string
+            format: date-time
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/Occurrence'
+      required:
+      - approved_at
+      - date
+      - duration_minutes
+      - enabled
+      - history
+      - id
+      - kind
+      - name
+      - start_time
+      - upcoming
+      - weekdays
+    ScheduleEnableRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    ScheduleList:
+      type: object
+      properties:
+        paused:
+          type: boolean
+          description: Alle Zeitpläne sind angehalten
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+      required:
+      - paused
+      - results
+    ScheduleWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/RunKind'
+        date:
+          type: string
+          format: date
+          nullable: true
+        weekdays:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          description: 0 = Montag
+          maxItems: 7
+        start_time:
+          type: string
+          format: time
+          description: Uhrzeit in Europe/Berlin
+        duration_minutes:
+          type: integer
+          maximum: 10080
+          minimum: 1
+      required:
+      - duration_minutes
+      - kind
+      - name
+      - start_time
     Series:
       type: object
       properties:
@@ -1055,6 +4548,74 @@ components:
       - name
       - references
       - unit
+    Session:
+      type: object
+      properties:
+        csrf_token:
+          type: string
+        csrf_header:
+          type: string
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        version:
+          type: string
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          nullable: true
+        confirmed_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - confirmed_until
+      - csrf_header
+      - csrf_token
+      - data_mode
+      - user
+      - version
+    Setup:
+      type: object
+      properties:
+        complete:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupStep'
+      required:
+      - complete
+      - steps
+    SetupState:
+      enum:
+      - done
+      - open
+      - optional
+      type: string
+      description: |-
+        * `done` - done
+        * `open` - open
+        * `optional` - optional
+    SetupStep:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        state:
+          $ref: '#/components/schemas/SetupState'
+        detail:
+          type: string
+        href:
+          type: string
+      required:
+      - detail
+      - href
+      - key
+      - label
+      - state
     Source:
       type: object
       properties:
@@ -1074,18 +4635,36 @@ components:
       - license_name
       - license_url
       - name
-    StateEnum:
-      enum:
-      - ok
-      - delayed
-      - failing
-      - never
-      type: string
-      description: |-
-        * `ok` - ok
-        * `delayed` - delayed
-        * `failing` - failing
-        * `never` - never
+    SourceEnableRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    SourceList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataSource'
+      required:
+      - results
+    StartRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          minLength: 1
+          description: Vom Client je Absicht erzeugt. Wiederholungen wirken nicht
+            erneut.
+          pattern: ^[0-9a-zA-Z-]{8,64}$
+        kind:
+          $ref: '#/components/schemas/RunKind'
+      required:
+      - key
+      - kind
     Station:
       type: object
       properties:
@@ -1251,6 +4830,29 @@ components:
       - river_km
       - tidal
       - water
+    StationOption:
+      type: object
+      properties:
+        external_id:
+          type: string
+        name:
+          type: string
+        water:
+          type: string
+          nullable: true
+      required:
+      - external_id
+      - name
+      - water
+    StationOptions:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StationOption'
+      required:
+      - results
     Status:
       type: object
       properties:
@@ -1280,6 +4882,86 @@ components:
       - scheduler_alive
       - source
       - system_state
+    StreamCounts:
+      type: object
+      properties:
+        configured:
+          type: integer
+        active:
+          type: integer
+        failed:
+          type: integer
+        live:
+          type: integer
+      required:
+      - active
+      - configured
+      - failed
+      - live
+    SyncRequestRequest:
+      type: object
+      properties:
+        job:
+          $ref: '#/components/schemas/JobEnum'
+      required:
+      - job
+    System:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        version:
+          type: string
+        host:
+          $ref: '#/components/schemas/Host'
+        web_container:
+          $ref: '#/components/schemas/Container'
+        worker_container:
+          allOf:
+          - $ref: '#/components/schemas/Container'
+          nullable: true
+        worker_sampled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        database:
+          $ref: '#/components/schemas/Database'
+        growth:
+          $ref: '#/components/schemas/Growth'
+        broker:
+          $ref: '#/components/schemas/Broker'
+        cache_ok:
+          type: boolean
+        heartbeats:
+          $ref: '#/components/schemas/Heartbeats'
+        runners:
+          type: array
+          items:
+            $ref: '#/components/schemas/Runner'
+        capacity:
+          $ref: '#/components/schemas/Capacity'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+      required:
+      - broker
+      - cache_ok
+      - capacity
+      - database
+      - generated_at
+      - growth
+      - heartbeats
+      - host
+      - runners
+      - version
+      - warnings
+      - web_container
+      - worker_container
+      - worker_sampled_at
     SystemStateEnum:
       enum:
       - initial
@@ -1292,6 +4974,42 @@ components:
         * `building` - building
         * `ok` - ok
         * `degraded` - degraded
+    Table:
+      type: object
+      properties:
+        table_bytes:
+          type: integer
+        index_bytes:
+          type: integer
+        rows_estimate:
+          type: integer
+          nullable: true
+        dead_rows:
+          type: integer
+          nullable: true
+      required:
+      - dead_rows
+      - index_bytes
+      - rows_estimate
+      - table_bytes
+    Target:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/TargetKindEnum'
+        name:
+          type: string
+      required:
+      - id
+      - kind
+      - name
+    TargetKindEnum:
+      enum:
+      - youtube
+      type: string
+      description: '* `youtube` - YouTube'
     TidalEnum:
       enum:
       - inland
@@ -1315,3 +5033,181 @@ components:
       - falling
       - rising
       - steady
+    Upcoming:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        scheduled_start:
+          type: string
+          nullable: true
+        privacy:
+          type: string
+          nullable: true
+        life_cycle:
+          type: string
+          nullable: true
+      required:
+      - id
+      - life_cycle
+      - privacy
+      - scheduled_start
+      - title
+    UpcomingList:
+      type: object
+      properties:
+        assigned:
+          type: string
+          nullable: true
+          description: bereits für den nächsten Start gewählt
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Upcoming'
+      required:
+      - assigned
+      - results
+    User:
+      type: object
+      properties:
+        username:
+          type: string
+        role:
+          type: string
+        is_staff:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+      required:
+      - is_staff
+      - permissions
+      - role
+      - username
+    Warning:
+      type: object
+      properties:
+        key:
+          type: string
+        text:
+          type: string
+      required:
+      - key
+      - text
+    WritesRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    YouTube:
+      type: object
+      properties:
+        test_provider:
+          type: boolean
+        configured:
+          type: boolean
+        missing_settings:
+          type: array
+          items:
+            type: string
+        redirect_uri:
+          type: string
+        scope:
+          type: string
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
+        quota:
+          $ref: '#/components/schemas/Quota'
+      required:
+      - configured
+      - connections
+      - missing_settings
+      - quota
+      - redirect_uri
+      - scope
+      - test_provider
+    YouTubeState:
+      type: object
+      properties:
+        test_provider:
+          type: boolean
+        channel:
+          type: string
+          nullable: true
+        broadcast_id:
+          type: string
+          nullable: true
+        watch_url:
+          type: string
+          nullable: true
+        studio_url:
+          type: string
+          nullable: true
+        adopted:
+          type: boolean
+        external:
+          $ref: '#/components/schemas/ExternalEnum'
+        life_cycle:
+          type: string
+          nullable: true
+        privacy:
+          type: string
+          nullable: true
+        stream_status:
+          type: string
+          nullable: true
+        health:
+          type: string
+          nullable: true
+        health_issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIssue'
+        viewers:
+          type: integer
+          nullable: true
+        viewers_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        go_live_requested:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+      required:
+      - adopted
+      - broadcast_id
+      - channel
+      - checked_at
+      - error
+      - external
+      - go_live_requested
+      - health
+      - health_issues
+      - life_cycle
+      - privacy
+      - stream_status
+      - studio_url
+      - test_provider
+      - viewers
+      - viewers_at
+      - watch_url
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: datenstream_live_session
