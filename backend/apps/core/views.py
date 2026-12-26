@@ -1,8 +1,10 @@
 import logging
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import DatabaseError, connection
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -36,3 +38,12 @@ def ready(request):
             "cache": "ok" if cache_ok else "error",
         }
     )
+
+
+@require_safe
+def public_page(request, page):
+    """Ohne Anmeldung lesbar. Google verlangt diese Seiten für die YouTube-Verbindung."""
+    # Ohne Angaben zum Betreiber wäre die Datenschutzerklärung unvollständig.
+    if not (settings.OPERATOR["operator_name"] and settings.OPERATOR["operator_contact"]):
+        raise Http404
+    return render(request, f"core/public_{page}.html", {"name": "Datenstream", **settings.OPERATOR})

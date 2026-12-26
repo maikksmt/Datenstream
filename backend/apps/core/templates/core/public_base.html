@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}{% endblock %} – {{ name }}</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0 auto; max-width: 42rem; padding: 2rem 1.25rem 3rem; font: 1rem/1.6 system-ui, sans-serif; }
+    h1 { font-size: 1.75rem; line-height: 1.25; }
+    h2 { font-size: 1.15rem; margin-top: 2rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+    footer { border-top: 1px solid GrayText; margin-top: 2.5rem; padding-top: 1rem; }
+    a { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <nav aria-label="Seiten">
+    <a href="{% url 'public-info' %}">Über {{ name }}</a>
+    <a href="{% url 'public-privacy' %}">Datenschutzerklärung</a>
+    <a href="{% url 'public-terms' %}">Nutzungsbedingungen</a>
+  </nav>
+  <main>
+{% block content %}{% endblock %}
+  </main>
+  <footer>
+    <p>Verantwortlich: {{ operator_name }}<br>
+    Kontakt: {% if "@" in operator_contact %}<a href="mailto:{{ operator_contact }}">{{ operator_contact }}</a>{% else %}{{ operator_contact }}{% endif %}</p>
+  </footer>
+</body>
+</html>

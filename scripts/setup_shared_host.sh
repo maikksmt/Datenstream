@@ -3,7 +3,9 @@
 # Mit sudo aufrufen; jeder Teil lässt sich wiederholen. Hintergrund: docs/DEPLOYMENT_SHARED.md
 #
 #   setup_shared_host.sh pruefen                    nur ansehen, nichts ändern
-#   setup_shared_host.sh konto 'ssh-ed25519 AAAA…'  Benutzer, Obergrenzen, Docker ohne Root-Rechte
+#   setup_shared_host.sh konto 'ssh-ed25519 AAAA…' [ORDNER …]
+#                                                   Benutzer, Obergrenzen, Docker ohne Root-Rechte;
+#                                                   die genannten Ordner sind nur für ihn gesperrt
 #   setup_shared_host.sh webseite HOST E-MAIL       eigene nginx-Seite mit Zertifikat und Passwort
 #
 # Vorhandene Benutzer, Dienste, nginx-Dateien und Firewall-Regeln werden nicht verändert.
@@ -15,7 +17,7 @@ port=${SHARED_PORT:-8090}
 https_listen=${HTTPS_LISTEN:-443}
 http_listen=${HTTP_LISTEN:-80}
 packages="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-    docker-ce-rootless-extras uidmap slirp4netns dbus-user-session git python3"
+    docker-ce-rootless-extras uidmap slirp4netns dbus-user-session git python3 acl"
 site=/etc/nginx/sites-available/zz-datenstream.conf
 link=/etc/nginx/sites-enabled/zz-datenstream.conf
 passwords=/etc/nginx/datenstream.htpasswd
@@ -57,14 +59,34 @@ preflight() {
     say "$PRETTY_NAME, $(uname -m), $(nproc) Kerne, $(free -g | awk '/^Mem/ { print $2 }') GB RAM"
 }
 
+# Sperrt einen fremden Ordner nur für das eigene Konto. Rechte aller anderen bleiben gleich.
+lock_out() {
+    # -n: Eine vorhandene Maske, und damit die Rechte anderer, wird nicht neu berechnet.
+    setfacl -n -m "u:$account:---" "$1" || fail "$1 ließ sich nicht für $account sperren."
+    if as_account test -r "$1" || as_account test -x "$1"; then
+        fail "$account kommt trotz Sperre an $1."
+    fi
+    say "$1 ist für $account gesperrt"
+}
+
 setup_account() {
     key=${1:-}
+    [ $# -eq 0 ] || shift
     case $key in
         "ssh-ed25519 "* | "ssh-rsa "* | "ecdsa-"* | "sk-"*) ;;
         *) fail "Bitte den öffentlichen SSH-Schlüssel in Anführungszeichen angeben." ;;
     esac
     # Mehrere Zeilen brächten unbemerkt weitere Schlüssel mit.
     [ "$(printf '%s\n' "$key" | wc -l)" -eq 1 ] || fail "Bitte genau einen Schlüssel angeben."
+    for folder in "$@"; do
+        # Nur echte Ordner unterhalb von /home, /opt, /srv und /var/www, nie der eigene.
+        case $folder in
+            *..* | */ | "/home/$account" | "/home/$account/"*) fail "Dieser Ordner lässt sich nicht sperren: $folder" ;;
+            /home/?* | /opt/?* | /srv/?* | /var/www/?*) ;;
+            *) fail "Dieser Ordner lässt sich nicht sperren: $folder" ;;
+        esac
+        { [ -d "$folder" ] && [ "$(readlink -f "$folder")" = "$folder" ]; } || fail "Kein Ordner: $folder"
+    done
     preflight
 
     say "Docker-Pakete installieren, der Systemdienst bleibt abgeschaltet"
@@ -90,8 +112,10 @@ EOF
     id "$account" > /dev/null 2>&1 || useradd --create-home --shell /bin/bash "$account"
     uid=$(id -u "$account")
     # Von /home geerbte Zugriffsregeln für andere Konten kann Docker hier nicht abbilden.
-    if command -v setfacl > /dev/null; then setfacl --remove-all "/home/$account"; fi
+    setfacl --remove-all "/home/$account"
     chmod 750 "/home/$account"
+    # Vor dem Schlüssel: Anmelden kann sich das Konto erst, wenn die Sperren stehen.
+    for folder in "$@"; do lock_out "$folder"; done
     # Als dieses Konto, nicht als root: Verknüpfungen in seinem Ordner führen dann nirgends hin,
     # wo es nicht selbst schreiben darf.
     # shellcheck disable=SC2016 # Ausgewertet wird erst in der inneren Shell
@@ -163,8 +187,9 @@ server {
     # Vor der Anmeldung von Datenstream: Fremde sehen nicht einmal die Anmeldeseite.
     auth_basic "Datenstream";
     auth_basic_user_file $passwords;
-    # Nur „bereit“ oder „nicht bereit“, für die Überwachung von außen.
-    location = /health/ready/ {
+    # Ohne Passwort: „bereit“ oder „nicht bereit“ für die Überwachung von außen und die drei
+    # öffentlichen Seiten, die Google für die YouTube-Verbindung verlangt.
+    location ~ ^/(health/ready|info|datenschutz|nutzungsbedingungen)/\$ {
         auth_basic off;
         proxy_pass http://127.0.0.1:$port;
         proxy_set_header Host \$host;
@@ -316,7 +341,7 @@ main() {
         pruefen) preflight; say "Voraussetzungen erfüllt, nichts geändert." ;;
         konto) setup_account "$@" ;;
         webseite) setup_site "$@" ;;
-        *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+        *) sed -n '2,11p' "$0" >&2; exit 2 ;;
     esac
 }
 

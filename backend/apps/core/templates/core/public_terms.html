@@ -1,0 +1,24 @@
+{% extends "core/public_base.html" %}
+{% block title %}Nutzungsbedingungen{% endblock %}
+{% block content %}
+<h1>Nutzungsbedingungen</h1>
+
+<h2>Keine amtliche Warnung</h2>
+<p>Die gezeigten Wasserstände sind ungeprüfte Rohwerte und können fehlen, verspätet oder falsch
+sein. {{ name }} ist kein amtliches Angebot und ersetzt <strong>keine Hochwasserwarnung</strong>.
+Maßgeblich sind die Meldungen der zuständigen Behörden. Die Angaben eignen sich nicht für
+Navigation oder andere sicherheitsrelevante Entscheidungen.</p>
+
+<h2>Herkunft der Daten</h2>
+<p>Die Messwerte stammen von <a href="https://www.pegelonline.wsv.de/">PEGELONLINE</a>. Rechte und
+Bedingungen der Quelle bleiben unberührt.</p>
+
+<h2>Zugang</h2>
+<p>Das Control Center ist nur für den Betreiber und von ihm berechtigte Personen bestimmt. Ein
+Anspruch auf Zugang oder ständige Verfügbarkeit besteht nicht.</p>
+
+<h2>YouTube</h2>
+<p>{{ name }} verwendet die YouTube API Services. Wer einen YouTube-Kanal verbindet, stimmt damit
+den <a href="https://www.youtube.com/t/terms">Nutzungsbedingungen von YouTube</a> zu. Wie Daten
+verarbeitet werden, steht in der <a href="{% url 'public-privacy' %}">Datenschutzerklärung</a>.</p>
+{% endblock %}

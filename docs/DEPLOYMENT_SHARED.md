@@ -4,14 +4,15 @@ Für einen Ubuntu-Server, auf dem bereits andere Anwendungen hinter einem nginx 
 eigenen Server gilt [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md).
 
 Status 2026-12-26: Der CI-Job `shared-host` spielt beide Zugangsarten auf Ubuntu 24.04 ARM64 mit einer
-fremden nginx-Seite durch. **Auf der Oracle-Instanz wurde noch nichts davon ausgeführt.**
+fremden nginx-Seite durch. Auf der Oracle-Instanz ist der Weg mit Domain eingerichtet, siehe
+[ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Was die anderen Anwendungen schützt
 
 | Risiko | Umsetzung |
 | --- | --- |
 | Datenstream verbraucht CPU oder Speicher | Obergrenze für den ganzen Benutzer, auch für Builds: drei Viertel der Kerne, zwei Drittel des Speichers, niedriger Vorrang |
-| Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/) |
+| Zugriff auf fremde Dateien und Dienste | eigener Benutzer `datenstream` ohne sudo; [Docker ohne Root-Rechte](https://docs.docker.com/engine/security/rootless/); einzelne Ordner lassen sich nur für ihn sperren |
 | Geänderte Firewall | der Docker-Systemdienst ist vor der Installation gesperrt, es entstehen keine Regeln |
 | Neustart fremder Dienste durch die Paketinstallation | automatische Neustarts sind abgeschaltet; müsste ein vorhandenes Paket geändert werden, bricht das Skript vorher ab |
 | Defekte nginx-Konfiguration | nur eine eigene Datei; bei jedem Fehler oder Abbruch stellt das Skript den vorherigen Zustand wieder her |
@@ -36,6 +37,13 @@ sudo sh setup_shared_host.sh konto 'ssh-ed25519 AAAA… mein-rechner'
 Angegeben wird der **öffentliche** Schlüssel (Datei mit der Endung `.pub`), am besten ein eigener
 nur für Datenstream. Danach funktioniert `ssh datenstream@SERVER`, sofern die SSH-Einstellungen
 des Servers die Anmeldung nicht auf bestimmte Konten beschränken.
+
+Sind Dateien einer anderen Anwendung für alle Benutzer lesbar, deren Ordner hinter dem Schlüssel
+angeben, zum Beispiel `konto 'ssh-ed25519 AAAA…' /home/andere-anwendung`. Der Ordner erhält einen
+Zugriffseintrag, der nur `datenstream` aussperrt; für alle anderen ändert sich nichts. Das schützt
+vor Versehen und gewöhnlichem Zugriff. Wer das Konto ganz übernimmt, kann die Sperre über die
+Unterbenutzer der Container umgehen. Dicht ist es erst, wenn die Dateien nicht mehr für alle
+lesbar sind.
 
 Bricht das Skript ab, weil vorhandene Pakete geändert werden müssten: **nicht** einfach `apt upgrade`
 ausführen, das kann nginx und die Datenbank der anderen Anwendungen neu starten. Zurückgeblieben
@@ -84,8 +92,9 @@ sudo sh setup_shared_host.sh webseite datenstream.example.org name@example.org
 
 Das holt ein eigenes Zertifikat, prüft die gesamte Konfiguration und lädt nginx neu, ohne
 bestehende Verbindungen zu trennen. Vor der ganzen Seite steht eine zusätzliche Passwortabfrage.
-Benutzer und Passwort zeigt das Skript **einmal** an. Ohne Passwort antwortet nur
-`/health/ready/`, damit eine Überwachung von außen möglich bleibt.
+Benutzer und Passwort zeigt das Skript **einmal** an. Ohne Passwort antworten nur
+`/health/ready/` für die Überwachung von außen und, sofern eingerichtet, die drei
+[öffentlichen Seiten](STREAMING.md#youtube-einmalig-einrichten) für die YouTube-Verbindung.
 
 Sind die vorhandenen Seiten an eine bestimmte Adresse gebunden, gehören `HTTPS_LISTEN=IP:443` und
 `HTTP_LISTEN=IP:80` vor den Befehl (`sudo HTTPS_LISTEN=… sh …`). Ist Port 8090 belegt, dort und in
@@ -118,6 +127,7 @@ Vorher Daten sichern. `userdel` löscht alle Daten von Datenstream.
 ```bash
 sudo rm /etc/nginx/sites-enabled/zz-datenstream.conf && sudo nginx -t && sudo systemctl reload nginx
 sudo certbot delete --cert-name datenstream.example.org
+sudo setfacl -n -x u:datenstream /home/andere-anwendung   # je gesperrtem Ordner, vor userdel
 sudo rm -rf /etc/nginx/sites-available/zz-datenstream.conf /etc/nginx/datenstream.htpasswd /var/www/datenstream-acme
 uid=$(id -u datenstream)
 sudo loginctl disable-linger datenstream && sudo systemctl stop "user@$uid.service"

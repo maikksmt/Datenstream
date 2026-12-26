@@ -67,6 +67,12 @@ parallelen Stream erst freigeben, wenn dafür mindestens ein Kern und 1 GB frei 
      diese Art wählen. Sie braucht keine Prüfung und läuft nicht nach sieben Tagen ab.
    - Sonst „External“ wählen und auf **In production** veröffentlichen. Beim Verbinden erscheint
      ein Hinweis auf eine nicht überprüfte App; für das eigene Konto ist das erwartbar.
+     Google verlangt dafür unter „Branding“
+     [drei öffentliche Links](https://support.google.com/cloud/answer/15549049?hl=en). Datenstream
+     liefert sie, sobald `OPERATOR_NAME` und `OPERATOR_CONTACT` in `.env` stehen: `/info/`,
+     `/datenschutz/` und `/nutzungsbedingungen/`. Beide Angaben sind dort für jeden lesbar. Die
+     Texte sind Vorlagen und keine Rechtsberatung, der Betreiber prüft sie vorher. Kein Logo
+     hochladen, es löst eine Prüfung aus.
 4. OAuth-Client „Webanwendung“ anlegen. Autorisierte Weiterleitungs-URI genau so eintragen,
    wie sie das Control Center unter „YouTube“ anzeigt:
    `https://DOMAIN/api/control/youtube/callback/`.
