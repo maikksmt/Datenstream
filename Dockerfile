@@ -30,7 +30,7 @@ RUN DJANGO_SETTINGS_MODULE=config.settings.local DJANGO_SECRET_KEY=build-only \
 USER app
 CMD ["gunicorn", "config.wsgi:application", "--config", "gunicorn.conf.py"]
 
-FROM node:24.24.0-trixie-slim AS frontend-dev
+FROM node:26.15.1-trixie-slim AS frontend-dev
 # Vite schreibt beim Start temporäre Dateien neben seine Konfiguration.
 RUN install -d -o node -g node /app
 WORKDIR /app
