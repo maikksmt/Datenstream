@@ -108,7 +108,7 @@ test('eine geschützte Aktion fragt das Passwort ab und läuft danach genau einm
   fireEvent.click(await screen.findByRole('button', { name: 'Sendesperre aufheben' }))
   fireEvent.click(lastButton())
   fireEvent.change(await screen.findByLabelText('Passwort'), { target: { value: 'geheim' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Bestätigen' }))
   await screen.findByText(/Es wurde nichts gestartet/)
   const calls = sent.filter((item) => item.path.endsWith('/writes/'))
   expect(calls.map((item) => item.body)).toEqual([{ enabled: true }, { enabled: true }])
@@ -121,7 +121,8 @@ test('Abbrechen der Passwortabfrage führt nichts aus', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Sendesperre aufheben' }))
   fireEvent.click(lastButton())
   await screen.findByLabelText('Passwort')
-  fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+  // Das Feld steht schon im Dokument, bevor der Dialog offen und bedienbar ist.
+  fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }))
   await waitFor(() => {
     expect(screen.queryByLabelText('Passwort')).toBeNull()
   })
