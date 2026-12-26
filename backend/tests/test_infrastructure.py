@@ -43,7 +43,7 @@ def test_lock_released_after_error():
     assert not locks.is_held("job")
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_only_one_thread_gets_the_lock():
     barrier, owners = threading.Barrier(8), []
 

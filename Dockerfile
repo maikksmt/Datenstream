@@ -8,9 +8,10 @@
 FROM postgres:17-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 AS database
 ARG POSTGIS_VERSION=3.7.0+dfsg-3.pgdg13+1
 # Das Archiv behält jede Fassung, damit der Build auch später dasselbe Ergebnis liefert.
-RUN sed 's|https\?://apt.postgresql.org/pub/repos/apt|http://apt-archive.postgresql.org/pub/repos/apt|; s|trixie-pgdg|trixie-pgdg-archive|' \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && sed 's|https\?://apt.postgresql.org/pub/repos/apt|https://apt-archive.postgresql.org/pub/repos/apt|; s|trixie-pgdg|trixie-pgdg-archive|' \
         /etc/apt/sources.list.d/pgdg.list > /etc/apt/sources.list.d/pgdg-archive.list \
-    && apt-get update \
+    && apt-get update --error-on=any \
     && apt-get install -y --no-install-recommends \
         "postgresql-17-postgis-3=$POSTGIS_VERSION" "postgresql-17-postgis-3-scripts=$POSTGIS_VERSION" \
     && rm -rf /var/lib/apt/lists/*

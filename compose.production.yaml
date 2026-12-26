@@ -3,7 +3,8 @@
 # Vorlage für .env: infrastructure/production.env.example
 x-service: &service
   restart: unless-stopped
-  security_opt: ["no-new-privileges:true"]
+  # Ersetzt die Angabe der Basisdatei; doppelte Einträge lehnt Compose ab.
+  security_opt: !override ["no-new-privileges:true"]
   logging: &logging
     driver: json-file
     options: {max-size: 10m, max-file: "5"}

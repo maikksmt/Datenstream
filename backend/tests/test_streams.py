@@ -102,7 +102,7 @@ def test_key_cannot_change_meaning(profile, with_data):
         control.stop(profile.pk, user=None, key=same)
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_parallel_starts_create_one_run(seeded, profile, with_data):
     def attempt(_):
         try:
@@ -116,7 +116,7 @@ def test_parallel_starts_create_one_run(seeded, profile, with_data):
     assert StreamRun.objects.count() == 1
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_parallel_runners_claim_once(seeded, profile, with_data):
     start(profile)
     runners = [FakeRunner(f"runner-{n}") for n in range(4)]
