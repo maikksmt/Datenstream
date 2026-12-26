@@ -8,19 +8,19 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 - **Oracle**: auf der vorhandenen Instanz geprüft
 - **offen**: was noch fehlt
 
-**Datenstream läuft seit 2026-12-26 auf der Oracle-Instanz. Es wurde keine Übertragung zu YouTube
-gestartet.**
+**Datenstream läuft seit 2026-12-26 auf der Oracle-Instanz. Es gab noch keine Übertragung zu
+YouTube; der erste private Versuch wurde abgelehnt.**
 
 | Punkt | implementiert | lokal | Oracle | offen |
 | --- | --- | --- | --- | --- |
 | Bestandsaufnahme des Servers | – | – | ja, nur lesend | – |
-| Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | ja: Erstinstallation in 5 Minuten, 11 Dienste gesund | Aktualisierung und Rückfall auf dem Server |
+| Deployment, Rückfall | ja | ja: Erstinstallation, Aktualisierung, abgebrochene Verbindung, defekter Stand mit Rückfall, Ablehnung fremder und zu alter Commits | ja: Erstinstallation und eine Aktualisierung mit vorheriger Sicherung | Rückfall auf dem Server |
 | HTTPS | ja | ja, mit internem Zertifikat auf `localhost` | ja: öffentliches Zertifikat, von außen geprüft; ohne Passwort 401 | erste Erneuerung des Zertifikats |
 | Native ARM64-Unterstützung | ja | ja, CI auf ARM64: Produktions-Stack und zwei Streams | ja | – |
-| Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | ja: 693 Stationen, neuester Wert 5 Minuten alt | Historie wurde bei der Prüfung noch geladen |
-| Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | ja: lokaler Test, Standbild geprüft | längere Messung in 1080p30 |
+| Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | ja: 693 Stationen, Historie für alle 739 Reihen geladen | – |
+| Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | ja: lokaler Test, Standbild geprüft | Bildqualität mit ultrafast |
 | Start, Stop, Neustart, Anhalten | ja | ja, Browsertest | Start und Stop | Neustart und Anhalten auf dem Server |
-| YouTube: verbinden, senden, live schalten, beenden | ja | ja, nur gegen den eigenen Simulator | nein | Google-Zugang, Freischaltung, Freigabe des Inhabers |
+| YouTube: verbinden, senden, live schalten, beenden | ja | ja, nur gegen den eigenen Simulator | Kanal verbunden, Senden von YouTube abgelehnt | Freischaltung des Kanals, Testsendung |
 | Wiederanlauf nach Encoder- und Browserabsturz | ja | ja: 5 bis 10 s | nein | – |
 | Wiederverbindung nach Verbindungsabbruch | ja | ja: 15 s, nachdem das Testziel wieder da war | nein | echter RTMPS-Eingang |
 | Ausfall des Runners im Dauerbetrieb | ja | ja: Fortsetzung nach 10 s | nein | – |
@@ -59,9 +59,30 @@ Je 60 Sekunden lokaler Test, erlaubt sind 1,5 Kerne:
 | CPU, Median (100 % ist ein Kern) | 109 % | 51 % |
 | Arbeitsspeicher | 1,1 GB | 0,8 GB |
 
-Währenddessen lud der Server noch die Historie. **720p30 ist nach dieser Messung das sichere
-Profil für den Anfang.** 1080p30 bleibt das Ziel und wird nach dem Laden der Historie länger
-gemessen.
+Währenddessen lud der Server noch die Historie. Danach längere lokale Tests in 1080p30 mit
+8.000 kbit/s, jeweils nur auf dem Server:
+
+| Voreinstellung | Dauer | Bilder/s Median / Minimum | Messungen ab 28,5 Bildern/s | Verworfen | CPU |
+| --- | --- | --- | --- | --- | --- |
+| veryfast | 30 min | 30 / 23,1 | 88 % | 61 | 111 % |
+| superfast | 10 min | 30 / 24,4 | 87 % | 260 | 97 % |
+| ultrafast | 10 min | 30 / 29,0 | 100 % | 2 | 86 % |
+
+Beim Lauf mit superfast wurden gleichzeitig zwei Dienste neu erstellt, sein Ergebnis ist deshalb
+nicht direkt vergleichbar. Die Obergrenze von 1,5 Kernen hat in den beiden kürzeren Läufen
+zeitweise gedrosselt. **Empfehlung für den Server: 1080p30 mit ultrafast**, sonst 720p30 mit
+veryfast. Die Bildqualität von ultrafast ist noch nicht verglichen.
+
+Die Webseiten der anderen Anwendungen antworteten bei allen Prüfungen, unter Last im Mittel um
+knapp 0,1 Sekunden langsamer als im Leerlauf.
+
+### Erster Versuch bei YouTube
+
+Kanal verbunden, OAuth-App „In production“. Mit Freigabe des Inhabers wurde eine private
+Testsendung angefordert. YouTube lehnte das Anlegen ab: Der Kanal darf derzeit keine Livestreams
+senden (`livePermissionBlocked`). Es wurde nichts angelegt oder übertragen, die Sendesperre war
+danach wieder aktiv. „Freischaltung prüfen“ hatte vorher keine Abweisung gemeldet; dieser lesende
+Aufruf beweist die Freischaltung also nicht.
 
 ## Ausgeführte Störungstests, 2026-12-26
 
@@ -85,8 +106,7 @@ des Runners ist nicht der des Zielservers; dort wird neu gemessen.
 
 ## Abweichungen vom Auftrag
 
-- Zielprofil 1080p30 fiel auf dem Server in einer Minute einmal auf 25 Bilder je Sekunde. Bis zu
-  einer längeren Messung wird 720p30 empfohlen.
+- 1080p30 läuft auf dem Server nur mit der Voreinstellung ultrafast durchgehend stabil.
 - Der Aufnahmetest nutzt RTMP zu einem lokalen Ziel, nicht RTMPS zu YouTube.
 - Always-Free-Kontingente der eigenen Tenancy sind ohne Zugang nicht überprüft.
 

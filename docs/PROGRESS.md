@@ -11,13 +11,13 @@
 
 ## Nächster konkreter Schritt (M13)
 
-1. Wenn die Historie geladen ist: 1080p30 mindestens 30 Minuten als lokalen Test messen, dann das
-   Profil festlegen. Bis dahin gilt 720p30 als Empfehlung.
-2. Vom Inhaber benötigt: Google-OAuth-Projekt, Speicherziel für Sicherungen, Meldekanal,
-   GitHub-Umgebung `production` mit eigenem, auf das Deployment beschränktem Schlüssel.
+1. Private Testsendung wiederholen, sobald YouTube den Kanal für Livestreams freigeschaltet hat
+   und der Inhaber zugestimmt hat: 1080p30 mit ultrafast, etwa 15 Minuten, danach Sendesperre an.
+2. Vom Inhaber benötigt: Speicherziel für Sicherungen, Meldekanal, GitHub-Umgebung `production`
+   mit eigenem, auf das Deployment beschränktem Schlüssel.
 3. Neustart des Rechners nur zu einem vom Inhaber genannten Zeitpunkt prüfen; er betrifft auch
    die anderen Anwendungen.
-4. Nach ausdrücklicher Freigabe: privater YouTube-Test, danach `scripts/soak_test.py start --hours 24`.
+4. Nach der gelungenen Testsendung: `scripts/soak_test.py start --hours 24`.
 
 ## Meilensteine
 
