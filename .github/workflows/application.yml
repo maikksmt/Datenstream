@@ -194,6 +194,8 @@ jobs:
           persist-credentials: false
       - name: Server with another application behind nginx
         run: |
+          # Das Runner-Image gibt hier allen Benutzern Pfade seines eigenen Kontos vor.
+          sudo sed -i '/^XDG_/d' /etc/environment
           sudo systemctl disable --now docker.service docker.socket containerd.service
           sudo apt-get purge -y -q 'docker-*' containerd.io
           sudo rm -rf /var/run/docker.sock /etc/apt/sources.list.d/docker*
