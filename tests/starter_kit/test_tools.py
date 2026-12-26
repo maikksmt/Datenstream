@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -82,7 +83,10 @@ class KitTestCase(unittest.TestCase):
 
     def test_unpinned_action_rejected(self) -> None:
         path = self.kit / '.github/workflows/starter-kit.yml'
-        self.edit(str(path.relative_to(self.kit)), path.read_text().replace('d23441a48e516b6c34aea4fa41551a30e30af803', 'v6'))
+        # Match any pinned commit so that action updates do not break this test.
+        text, count = re.subn(r'(uses:\s*[^\s@]+@)[0-9a-f]{40}\b', r'\g<1>v6', path.read_text())
+        self.assertGreater(count, 0, 'workflow contains no commit-pinned action')
+        self.edit(str(path.relative_to(self.kit)), text)
         self.assert_error('action is not commit-pinned')
 
     def test_traversal_rejected(self) -> None:

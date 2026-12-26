@@ -47,6 +47,15 @@ nächster eng begrenzter Schritt. Niemals eine Planung als erledigt markieren.
 - Nicht ausgeführt: Anwendung, Docker, Browser, Ubuntu-Deployment und Stream.
 - M1–M7 unverändert offen.
 
+### 2026-12-26 — Kit-Test unabhängig vom Action-Hash
+
+- Branch: `claude/bold-cannon-9dk422`; geändert: `tests/starter_kit/test_tools.py`.
+- `test_unpinned_action_rejected` ersetzt nun jeden gepinnten Commit-Hash statt
+  eines festen Werts. Anlass: Fehlschlag bei der Aktualisierung von `actions/checkout`.
+- Prüfungen: Validator und 20 Kit-Tests bestanden, zusätzlich mit simuliertem
+  neuem Action-Hash in einer temporären Kopie.
+- Keine Anwendungsänderung; M1–M7 unverändert offen.
+
 ## Offene Entscheidungen
 
 Exakte kompatible Paket-/Imageversionen, konkrete lokale Karten-Geometriedatei,
