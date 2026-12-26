@@ -47,7 +47,7 @@ nennen unterschiedliche Historiengrenzen (31/30 Tage); das Kit wählt konservati
 
 ## Offene Quellenprüfung
 
-Die Software-Lizenz bleibt offen. Karte und Bearbeitung sind in
+Der Anwendungscode steht unter Apache-2.0. Karte und Bearbeitung sind in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) belegt.
 
 ## Bei der Umsetzung geprüft (2026-12-26)
