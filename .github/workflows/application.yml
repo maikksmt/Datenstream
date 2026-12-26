@@ -172,6 +172,8 @@ jobs:
         run: |
           docker compose exec -T backup python manage.py run_backups --once --verify | tee /tmp/backup.log
           grep -q "extern: True, Restore geprüft: True" /tmp/backup.log
+          docker compose exec -T backup find /backups -maxdepth 1 -name 'datenstream-*.dump' -perm /077 | tee /tmp/offen
+          test ! -s /tmp/offen
       - name: Backup and restore into a new database
         run: |
           scripts/backup.sh /tmp/backup

@@ -62,7 +62,12 @@ def _run(args: list[str], *, allowed=(0,), stdout=subprocess.PIPE) -> subprocess
     }
     try:
         result = subprocess.run(  # noqa: S603 - feste Programme, keine Eingaben aus der Oberfläche
-            args, env=env, stdout=stdout, stderr=subprocess.PIPE, timeout=COMMAND_LIMIT
+            args,
+            env=env,
+            stdout=stdout,
+            stderr=subprocess.PIPE,
+            timeout=COMMAND_LIMIT,
+            umask=0o077,  # Archive enthalten Zugangsdaten und Konten.
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise BackupFailed(f"{args[0]}: {type(exc).__name__}") from exc
