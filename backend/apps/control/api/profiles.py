@@ -621,7 +621,7 @@ class RunDetailView(ControlView):
 class RunImageView(ControlView):
     @extend_schema(
         operation_id="control_run_image",
-        summary="Jüngstes Standbild aus dem Encoder",
+        summary="Jüngstes Standbild des gesendeten Bildschirms",
         responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
     )
     def get(self, request, run_id):

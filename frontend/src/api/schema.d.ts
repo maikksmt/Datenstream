@@ -796,7 +796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Jüngstes Standbild aus dem Encoder */
+        /** Jüngstes Standbild des gesendeten Bildschirms */
         get: operations["control_run_image"];
         put?: never;
         post?: never;

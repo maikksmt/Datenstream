@@ -102,7 +102,9 @@ def database() -> dict:
         total = cursor.fetchone()[0]
         for key, table in TABLES.items():
             cursor.execute(
-                "SELECT pg_table_size(c.oid), pg_indexes_size(c.oid), c.reltuples::bigint,"
+                "SELECT pg_table_size(c.oid), pg_indexes_size(c.oid), "
+                " CASE WHEN c.reltuples < 1 THEN coalesce(s.n_live_tup, -1)"
+                " ELSE c.reltuples::bigint END,"
                 " s.n_dead_tup FROM pg_class c"
                 " LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid WHERE c.oid = %s::regclass",
                 [table],

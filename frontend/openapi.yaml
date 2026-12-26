@@ -1164,7 +1164,7 @@ paths:
   /api/control/runs/{run_id}/image/:
     get:
       operationId: control_run_image
-      summary: Jüngstes Standbild aus dem Encoder
+      summary: Jüngstes Standbild des gesendeten Bildschirms
       parameters:
       - in: path
         name: run_id

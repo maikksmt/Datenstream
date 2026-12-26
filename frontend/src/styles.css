@@ -502,14 +502,14 @@ h1 {
 .preview-badge {
   position: absolute;
   z-index: 20;
-  top: 0;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   background: var(--accent);
   color: #08111a;
   font-weight: 700;
   padding: 2px 16px;
-  border-radius: 0 0 8px 8px;
+  border-radius: 8px 8px 0 0;
 }
 
 .stream .side {
