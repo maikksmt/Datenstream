@@ -1,6 +1,7 @@
 # PEGELONLINE-Integration
 
-Status: Implementierungsvertrag. Basis:
+Status: umgesetzt in `backend/apps/datasources/adapters/pegelonline/` und
+`backend/apps/hydrology/services/`. Basis:
 `https://pegelonline.wsv.de/webservices/rest-api/v2`.
 Offizielle Referenzen: [API](https://pegelonline.wsv.de/webservice/dokuRestapi),
 [Leitfaden](https://pegelonline.wsv.de/webservice/guideRestapi),

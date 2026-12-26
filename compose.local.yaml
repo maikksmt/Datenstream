@@ -1,0 +1,37 @@
+# Lokale Entwicklung: Bind-Mounts, Entwicklungsserver, Ports nur auf 127.0.0.1.
+x-dev: &dev
+  build:
+    context: .
+    target: backend-dev
+  image: datenstream-backend:dev
+  volumes: ["./backend:/app"]
+  environment:
+    DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+
+services:
+  migrate: *dev
+  web:
+    <<: *dev
+    ports: ["127.0.0.1:${LOCAL_API_PORT:-8000}:8000"]
+  worker: *dev
+  beat: *dev
+  frontend:
+    build:
+      context: .
+      target: frontend-dev
+    image: datenstream-frontend:dev
+    environment:
+      API_PROXY_TARGET: http://web:8000
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/index.html:/app/index.html:ro
+    ports: ["127.0.0.1:${LOCAL_HTTP_PORT:-8080}:8080"]
+    networks: [egress]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    depends_on:
+      web: {condition: service_healthy}

@@ -1,7 +1,7 @@
-# REST-API v1: Zielvertrag
+# REST-API v1
 
-Status: noch nicht implementiert. Die spätere OpenAPI-Spezifikation wird durch
-drf-spectacular aus dem Code generiert und gegen diese Anforderungen geprüft.
+Status: umgesetzt. Verbindlich im Detail ist das aus dem Code erzeugte Schema unter
+`/api/schema/`, eingecheckt als `frontend/openapi.yaml`; die CI prüft auf Abweichungen.
 Alle öffentlichen Fachendpunkte sind GET/HEAD/OPTIONS; Schreiben nur über
 berechtigte Admin-/Management-Aktionen. Keine öffentlichen Import-Trigger.
 
@@ -14,6 +14,7 @@ berechtigte Admin-/Management-Aktionen. Keine öffentlichen Import-Trigger.
 | /api/v1/hydrology/stations/{uuid}/ | Stammdaten und verfügbare Zeitreihen |
 | /api/v1/hydrology/stations.geojson | begrenzter Karten-Snapshot, keine Historie |
 | /api/v1/hydrology/timeseries/{uuid}/measurements/ | Zeitfenster einer Reihe |
+| /api/v1/hydrology/timeseries/{uuid}/aggregates/ | Stunden- oder Tageswerte mit Abdeckung |
 | /api/v1/hydrology/dashboard/ | zusammenhängende Kennzahlen, Rankings, Fokusdaten |
 | /api/v1/status/ | reduzierte Datenverfügbarkeit, keine Infrastrukturdetails |
 | /api/schema/ und /api/docs/ | OpenAPI und Dokumentation; Produktion ggf. beschränken |
@@ -22,6 +23,12 @@ berechtigte Admin-/Management-Aktionen. Keine öffentlichen Import-Trigger.
 Fach-UUIDs sind interne IDs. Externe Stations-UUID separat als `external_id` liefern.
 Pagination-Links müssen zum eigenen Service gehören; keine direkten Upstream-Links
 für den Browser. Serverüberlastung oder DB-Ausfall ist kein erfolgreicher leerer Datensatz.
+
+Karte und Kennzahlen gehören zusammen: `stations.geojson?snapshot=<snapshot_id>` liefert
+die Punkte zum gleichnamigen Dashboard-Stand. `fresh_until` nennt den Zeitpunkt, ab dem
+ein Wert als veraltet gilt; so altert die Anzeige auch ohne Verbindung.
+`/api/docs/` ist auch in Produktion erreichbar, weil die API nur öffentliche Lesedaten
+enthält. Wer das nicht möchte, sperrt den Pfad in `infrastructure/Caddyfile`.
 
 ## Zeit-, Zahlen- und Fehlerformate
 
@@ -87,6 +94,6 @@ relativer Pegelhöhen. Tide-/Unknown-Klassifikation im Ranking sichtbar.
 ## Vertragstests
 
 Schema, Rechte, Pagination, Abfragelimits, Sortierstabilität, Zeitzonen, Decimal-
-Darstellung, Nullwerte und alle Fehlerformen testen. Nach M4 TypeScript-Typen aus
-OpenAPI erzeugen und im CI auf Drift prüfen. API-Beispiele dürfen nie als echte
+Darstellung, Nullwerte und alle Fehlerformen testen. TypeScript-Typen nach jeder
+API-Änderung mit `make api-types` neu erzeugen; die CI prüft auf Drift. API-Beispiele dürfen nie als echte
 Messwert-Fixtures in Live-Datenbanken geladen werden.

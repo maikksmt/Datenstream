@@ -12,6 +12,18 @@ interne Dienste mit kurzen Timeouts. Quellenstörung allein macht nicht zwingend
 die lesende API unbereit: bekannte Werte können als alt bereitgestellt werden.
 Öffentlicher Status zeigt keine internen Hostnamen, Zugangsdaten oder Stacktraces.
 
+### Vorhandene Prüfstellen
+
+| Stelle | Aussage |
+| --- | --- |
+| `docker compose ps` | Healthchecks aller Dienste, auch Worker und Beat |
+| `/health/live/`, `/health/ready/` | Prozess; Datenbank (503) und Cache (`degraded`) |
+| `/api/v1/status/` | Importzustand, Abdeckung und Lebenszeichen des Zeitplans |
+| `manage.py check_data_freshness` | für Cron/Monitoring, Exitcode ungleich 0 bei Problemen |
+| Verwaltung, „Importläufe“ | Ergebnis, Zähler und bis zu 25 Fehler je Lauf |
+
+Eine Benachrichtigung ist nicht eingerichtet.
+
 ## Standardreaktionen
 
 | Ereignis | Verhalten |
@@ -35,6 +47,24 @@ leere Backups nicht als Erfolg behandeln. Aufbewahrung explizit festlegen.
 Restore in frischer Testdatenbank demonstrieren; Stations-/Messwertanzahl,
 Stichproben und API prüfen. Kein ungetestetes Restore-Skript auf Produktion ausführen.
 Für engere Verlustgrenzen spätere WAL/PITR-Strategie separat entscheiden.
+
+### Befehle
+
+```bash
+export COMPOSE_FILE=compose.yaml:compose.production.yaml   # lokal: compose.local.yaml
+scripts/backup.sh /sicherer/pfad
+scripts/restore.sh /sicherer/pfad/datenstream-….dump
+```
+
+`backup.sh` schreibt ein PostgreSQL-Archiv und verwirft es, wenn die Messwerttabelle
+fehlt. `restore.sh` legt immer eine **neue** Datenbank an, überschreibt nie eine
+vorhandene und zeigt danach Anzahl und jüngste Messung. Für tägliche Sicherungen den
+ersten Befehl per Cron oder systemd-Timer aufrufen, Ergebnis verschlüsselt auf ein anderes
+System kopieren und alte Dateien nach eigener Regel löschen.
+
+Geprüft am 2026-12-26 mit echten Daten: 788 Stationen und 8.015 Messwerte gesichert,
+in eine neue Datenbank eingespielt und dort über die API gelesen; je rund eine Sekunde.
+Für große Bestände ist die Dauer noch zu messen.
 
 ## Release-Nachweis
 

@@ -21,7 +21,7 @@ Celery Beat plant, Worker führen aus. Externe HTTP-Anfragen erfolgen **außerha
 langer Datenbanktransaktionen. Speicherung erfolgt in kurzen konsistenten Batches.
 Frontend und API lösen niemals beim Seitenaufruf flächendeckende Quellabfragen aus.
 
-## Modulgrenzen und geplanter Codebaum
+## Modulgrenzen und Codebaum
 
 ```text
 backend/
@@ -38,10 +38,9 @@ frontend/src/
   maps/
   charts/
   layouts/
-infrastructure/        # spätere Docker-/Proxy-/Betriebsdateien
+infrastructure/        # Caddyfile und Vorlage für die Produktionsumgebung
 ```
 
-Diese Pfade sind die **Implementierungsvorgabe**, noch keine vorhandenen Dateien.
 Business-Logik in expliziten Services; Queryfunktionen für Lesezugriffe.
 Keine Signals für versteckte HTTP-Aufrufe oder Importketten. ORM-Modelle sind
 kein öffentliches API-Schema. Kein generisches EAV-Modell für sämtliche späteren
@@ -58,6 +57,19 @@ Quellenspezifische Felder bleiben im Adapter; Hydrologie benötigt keine HTTP-UR
 Für ein neues Thema: eigene Fach-App, eigener Adapter, explizite URL-Registrierung,
 Frontend-Dashboard-Registrierung und Contract-Tests. Kein dynamisches Nachladen
 von Python-Code aus der Datenbank. Ein statischer Dashboard-Katalog genügt.
+
+### Beispiel: neue Quelle „Luftqualität“ (nicht umgesetzt)
+
+1. Quellenprüfung in [DATA_SOURCES.md](DATA_SOURCES.md), Eintrag in `DataSource` per Migration.
+2. Adapter unter `apps/datasources/adapters/<quelle>/` mit eigenen DTOs. Wiederverwendbar
+   sind `DatabaseGate` (Abrufbudget), `JobLock` und `ImportRun`; HTTP-Adressen und
+   Feldnamen der Quelle bleiben im Adapter.
+3. Eigene Fach-App `apps/air_quality/` mit Modellen, Services, Tasks und `api/`.
+   `apps/hydrology` wird weder importiert noch erweitert.
+4. App in `INSTALLED_APPS`, Routen in `config/urls.py`, Jobs in `CELERY_BEAT_SCHEDULE` eintragen.
+5. Dashboard unter `frontend/src/dashboards/<thema>/` anlegen, in `DASHBOARDS` in
+   `frontend/src/App.tsx` registrieren und als `DashboardConfiguration` aktivieren.
+6. Adapter-Tests mit synthetischen Antworten nach dem Muster `backend/tests/test_adapter.py`.
 
 ## Laufzeit und Grenzen
 

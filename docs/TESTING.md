@@ -12,7 +12,27 @@ einfache Frontmatter-Konventionen und Skill-Verweise. Er ist **kein vollständig
 Claude-Code-Schema-Validator** und führt keine Webanwendung aus. Die Selbsttests
 prüfen auch absichtlich kaputte Eingaben und die sichere Übernahmehilfe.
 
-## Anwendung (während M1–M7 implementieren)
+## Anwendung
+
+| Befehl | Umfang |
+| --- | --- |
+| `make lint` | Ruff, Format, fehlende Migrationen |
+| `make test` | pytest gegen echtes PostgreSQL/PostGIS, Netzwerkzugriffe gesperrt |
+| `make frontend-test` | TypeScript, ESLint, Prettier, Vitest |
+| `make e2e` | Playwright gegen die Demo; einmalig `cd frontend && npx playwright install chromium` |
+| `make api-types` | OpenAPI-Schema und TypeScript-Typen neu erzeugen |
+
+`.github/workflows/application.yml` führt dieselben Befehle aus und baut und startet
+zusätzlich den Produktions-Stack samt Sicherung und Wiederherstellung.
+
+**Live-Probe (nur bewusst, genau zwei Anfragen):**
+
+```bash
+docker compose -f compose.yaml -f compose.local.yaml run --rm \
+  -e DJANGO_SETTINGS_MODULE=config.settings.test web pytest -p no:cacheprovider -m live
+```
+
+## Grundsätze
 
 Backend: pytest/pytest-django; echte PostgreSQL/PostGIS-Testdatenbank in CI, keine
 SQLite-Ersatzabnahme für räumliche Modelle oder PostgreSQL-Constraints. HTTPX-
@@ -36,8 +56,7 @@ Fixtures im E2E-Test. Console Errors und failed network requests auswerten.
 
 ## Auszuführende Qualitätsgates
 
-In der Implementierung tatsächliche ausführbare Befehle/Make-Targets ergänzen:
-Ruff, pytest, `manage.py check`, `makemigrations --check --dry-run`, Migrationen
+Vor jedem Pull Request ausführen: Ruff, pytest, `manage.py check`, `makemigrations --check --dry-run`, Migrationen
 auf leerer DB, OpenAPI-Generierung/Validierung, TS-Check, Vitest, Frontend-Build,
 Playwright und Compose-Konfiguration. Produktionschecks mit Produktionssettings
 und sicheren Testgeheimnissen, nicht mit lokalen Settings schönprüfen.
@@ -48,6 +67,13 @@ Diagnose; neue Import-/Kennzahlenlogik benötigt aussagekräftige Randfalltests,
 nicht nur eine künstlich erfüllte Prozentzahl.
 
 ## Last und Dauerbetrieb
+
+**Messung vom 2026-12-26:** 1.000 W-Reihen, 2,9 Millionen Messwerte (30 Tage, 515 MB),
+4 Kerne Xeon 2,1 GHz, 15 GB RAM, alles in einer virtuellen Maschine, warmer
+Datenbankcache, ein Client, 40 Wiederholungen. Vollständiger Aufbau des Snapshots ohne
+Anwendungscache: Median 124 ms, p95 159 ms, 8 Abfragen (Ziel: p95 unter 500 ms).
+24-Stunden-Verlauf p95 11 ms, Stationsliste p95 37 ms. Das ist kein Lasttest mit
+mehreren Nutzern. Ein 24-Stunden-Lauf wurde **nicht** durchgeführt.
 
 Testdatengröße und Hardware dokumentieren. Snapshot-Latenz und Queryzahl messen;
 N+1 vermeiden. Datenmenge hoch genug für realistische Indexprüfung, aber keine

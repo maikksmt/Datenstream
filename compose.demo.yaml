@@ -1,0 +1,25 @@
+# Nur fiktive Beispieldaten, eigenes Compose-Projekt mit eigenem Volume.
+# Zusätzlich zu compose.yaml und compose.local.yaml verwenden: siehe `make demo-up`.
+x-demo-env: &demo-env
+  DATA_MODE: demo
+  PEGELONLINE_ENABLED: "false"
+  # Feste Uhr, damit Ansichten und Screenshots reproduzierbar sind.
+  DEMO_FIXED_NOW: ${DEMO_FIXED_NOW:-2026-01-15T12:00:00Z}
+
+services:
+  migrate:
+    environment: *demo-env
+  web:
+    environment: *demo-env
+    depends_on:
+      demo-data: {condition: service_completed_successfully}
+  demo-data:
+    extends:
+      file: compose.yaml
+      service: migrate
+    image: datenstream-backend:dev
+    environment: *demo-env
+    volumes: ["./backend:/app"]
+    command: ["python", "manage.py", "load_demo_data"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}

@@ -1,53 +1,75 @@
-# Lokaler Betrieb: umzusetzender Startvertrag
+# Lokaler Betrieb
 
-**Noch kein ausführbarer Anwendungs-Quickstart.** Dieser Vertrag beschreibt,
-welche Dateien und getesteten Befehle M1–M7 liefern müssen.
+Referenzweg ist Docker Compose über das `Makefile`; `make help` zeigt alle Befehle.
+Voraussetzungen: Docker mit Compose-Plugin und Make unter Linux, macOS oder WSL2. Für
+Frontend- und Browsertests zusätzlich Node (Version in `frontend/.node-version`).
 
-## Voraussetzungen und Ziel
+## Erststart
 
-Docker Engine/Desktop mit Compose-Plugin; Linux/macOS, Windows vorzugsweise WSL2.
-Optional native Python-/Node-Entwicklung, aber Docker ist der Referenzpfad.
-Der Anwender soll ohne Cloudkonto und ohne Datenanbieter-Key starten können.
-GitHub-Anmeldung wird nur für den privaten Zugriff oder Push benötigt.
+```bash
+make bootstrap
+```
 
-## Erwartete Dienste
+Der Befehl ist beliebig wiederholbar, löscht nichts und bricht bei Fehlern ab:
 
-`db` (PostgreSQL/PostGIS), `redis`, `web` (Django), `worker`, `beat`, `frontend`
-(Vite im Entwicklungsprofil) und optional `proxy`. Compose-Dateien:
-`compose.yaml` als Basis ohne Host-Portfreigaben, `compose.local.yaml` für lokale
-Freigaben/Bind-Mounts, separate `compose.production.yaml` für Produktion.
-Keine automatische `compose.override.yaml`, deren Ports unbemerkt in Produktion landen.
+1. `.env` mit zufälligen Secrets erzeugen, falls sie fehlt.
+2. Images bauen, Datenbank und Redis starten, Migrationen genau einmal ausführen.
+3. Stationskatalog und aktuelle Werte abrufen, dann 48 Stunden für die Fokusstationen.
+4. Worker, Beat und Oberfläche starten.
 
-Im lokalen Profil Hostports auf 127.0.0.1 binden. Browserzugang vorzugsweise über
-localhost:8080 bzw. dokumentierten Vite-Proxy zur eigenen API; kein freizügiges
-CORS für alle Origins. Persistente Datenvolumes. Healthchecks und begrenzte
-Start-Wartezeiten statt willkürlicher Sleeps. Genau ein Beat-Prozess.
+Danach lädt der Worker die übrigen Verläufe mit höchstens 30 Anfragen je Minute nach.
+Ein Konto für die Verwaltung legt `make superuser` an; Standardzugänge gibt es nicht.
 
-## Zu implementierender Erststart
+## Dienste
 
-1. `.env.example` in `.env` übernehmen, zufällige lokale Secrets erzeugen und validieren.
-2. Images bauen, DB/Redis gesund starten, Migrationen **einmal** ausführen.
-3. Anwendung, Worker und Beat starten; keine Migrationen in jedem Worker-Entrypoint.
-4. Superuser interaktiv erzeugen; keine Standardzugangsdaten.
-5. Management-Command für Katalog/aktuelle Werte und begrenzten 48h-Backfill ausführen.
-6. Dashboard öffnen; zunächst Aufbauzustand, danach echte Messungen/Verläufe sehen.
+| Dienst | Aufgabe | Erreichbar |
+| --- | --- | --- |
+| `frontend` | Vite, leitet `/api`, `/admin`, `/static` und `/health` weiter | `127.0.0.1:8080` |
+| `web` | Django | `127.0.0.1:8000` |
+| `worker`, `beat` | Importe und Zeitplan, genau ein Beat | intern |
+| `db`, `redis` | PostgreSQL/PostGIS, Broker und Cache | intern |
 
-Ein idempotentes, lesbares Bootstrap-Skript oder Make-Target soll diesen Ablauf
-unterstützen. Fehler abbrechen und erklären, keine Daten löschen. Der endgültige
-README-Quickstart muss exakt diesen Ablauf in einem frischen Checkout nachweisen.
+Ports lassen sich in `.env` ändern: `LOCAL_HTTP_PORT`, `LOCAL_API_PORT`. `compose.yaml`
+allein gibt keine Ports frei und wird immer mit `compose.local.yaml` oder
+`compose.production.yaml` kombiniert.
 
-## Ziel-Management-Commands
+Änderungen an Backend- und Frontendcode wirken sofort, nur Worker und Beat brauchen einen
+Neustart: `docker compose -f compose.yaml -f compose.local.yaml restart worker beat`.
+Nach Änderungen an Abhängigkeiten oder Migrationen `make up` ausführen.
 
-`sync_pegelonline_stations`, `fetch_pegelonline_current`,
-`backfill_pegelonline --hours 48`, `reconcile_pegelonline`, `check_data_freshness`.
-Optionale `--station`-/`--limit`-Argumente für begrenzte Tests. Diese Namen sind
-Vorgaben, noch keine vorhandenen Kommandos. Fehlercodes sinnvoll setzen; Ausgabe
-ohne Secrets. Sync-Services sowohl aus Commands als auch Celery nutzen.
+## Import-Befehle
 
-## Betrieb und Fehlerfälle
+Aufruf jeweils mit
+`docker compose -f compose.yaml -f compose.local.yaml exec web python manage.py …`
 
-Dokumentieren: Start, Stop ohne Volume-Löschung, Logs, Migration, Tests, gezielter
-Import, vollständiger Rebuild, Datenbackup und Wiederanlauf. `down -v` niemals
-als normalen Stop empfehlen. Leere/alte Daten dürfen den Browser nicht in einen
-Lade-Spinner ohne Erklärung sperren. Demo-Modus ist gesondert aktiviert, nicht
-als Ersatz für gescheiterte Live-Imports versteckt.
+| Befehl | Zweck |
+| --- | --- |
+| `sync_pegelonline_stations` | Katalog und Kennwerte |
+| `fetch_pegelonline_current` | aktuelle Werte, eine Anfrage |
+| `backfill_pegelonline --hours 48 [--focus \| --station UUID] [--limit N]` | festes Zeitfenster |
+| `reconcile_pegelonline [--station UUID] [--limit N]` | Abgleich ab dem letzten Stand |
+| `check_data_freshness` | Datenalter; Exitcode ungleich 0, wenn zu wenig frisch ist |
+
+Ohne `--focus`, `--station` oder `--limit` fragt der Backfill alle 739 Reihen einzeln ab.
+
+## Demo
+
+`make demo-up` startet ein getrenntes Compose-Projekt mit eigener Datenbank, fiktiven
+Stationen und fester Uhr auf <http://localhost:8081>. Live-Importe sind dort gesperrt.
+
+## Stoppen, Sichern, Aufräumen
+
+`make down` stoppt und behält alle Daten. `scripts/backup.sh` und `scripts/restore.sh`
+beschreibt [OPERATIONS.md](OPERATIONS.md); lokal davor
+`export COMPOSE_FILE=compose.yaml:compose.local.yaml` setzen. `docker compose … down -v`
+löscht die Datenbank unwiderruflich und ist kein normaler Stop.
+
+## Wenn etwas nicht klappt
+
+| Zeichen | Vorgehen |
+| --- | --- |
+| „Erster Import“ bleibt stehen | `make logs`, dann `make check-data` |
+| „Abruf gestört“ | Netzwerkzugriff auf `pegelonline.wsv.de` prüfen; alte Werte bleiben sichtbar |
+| „password authentication failed“ | `.env` wurde neu erzeugt, die Datenbank kennt noch das alte Passwort: alte `.env` zurückholen |
+| Port belegt | `LOCAL_HTTP_PORT` in `.env` ändern |
+| Karte fehlt | Browser ohne WebGL 2 oder abgeschaltete Hardwarebeschleunigung |

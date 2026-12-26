@@ -13,6 +13,15 @@ Messzeit/Alter, Quellenzustand und Hinweis „Keine amtliche Hochwasserwarnung�
 Keine kleinteiligen Tabellen und keine ausschließlich in Hover-Tooltips versteckten Fakten.
 Zeitanzeige und Diagramme deutsch, Europe/Berlin; UTC intern unverändert.
 
+**Umsetzung:** Das Diagramm der Fokusstation steht rechts unten statt über die ganze
+Breite, damit die Karte die volle Höhe behält. Sind Backend oder Verbindung ausgefallen,
+nennen Kennzahlen, Legende und Ranglisten den Zeitpunkt ihres Stands. Nach einem
+Darstellungsfehler lädt sich die Seite nach 15 Sekunden selbst neu.
+
+Anstiegs- und Rückgangsliste samt Anzahlen enthalten nur Pegel, die laut Kennwerten der
+Quelle nicht tidebeeinflusst sind. Tidepegel und Pegel mit ungeklärter Zuordnung stehen
+getrennt in der Bedienansicht. Die Zuordnung lässt sich je Station in der Verwaltung setzen.
+
 ## Pflichtinhalt
 
 Deutschlandumriss und Koordinaten vorhandener W-Stationen, Legende, Anzahl

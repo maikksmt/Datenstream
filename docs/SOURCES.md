@@ -47,5 +47,16 @@ nennen unterschiedliche Historiengrenzen (31/30 Tage); das Kit wählt konservati
 
 ## Offene Quellenprüfung
 
-Konkrete Karten-/Schrift-/Icon-Dateien sind noch nicht ausgewählt. Keine fremden
-Skills oder Geometrien wurden ungeprüft mitgeliefert. Software-Lizenz bleibt offen.
+Die Software-Lizenz bleibt offen. Karte und Bearbeitung sind in
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) belegt.
+
+## Bei der Umsetzung geprüft (2026-12-26)
+
+| Thema | Quelle | Ergebnis |
+| --- | --- | --- |
+| Python-Versionen | https://docs.djangoproject.com/en/5.2/faq/install/ | Django 5.2 unterstützt 3.10 bis 3.14 |
+| PostGIS/GEOS/GDAL | https://docs.djangoproject.com/en/5.2/ref/contrib/gis/install/geolibs/ | siehe TECH_STACK.md |
+| Celery | https://docs.celeryq.dev/en/stable/ | Python 3.8 bis 3.13 |
+| MapLibre 6 | https://maplibre.org/maplibre-gl-js/docs/ | nur ESM, WebGL 2, Worker als eigene Datei |
+| Karte | https://gdz.bkg.bund.de/ | VG2500, Lizenz im Archiv als PDF: dl-de/by-2-0 |
+| PEGELONLINE | https://pegelonline.wsv.de/webservice/dokuRestapi | 788 Stationen, davon 739 mit Wasserstand; Einheiten cm, m+NN und m+PNP; ETag wird unterstützt |

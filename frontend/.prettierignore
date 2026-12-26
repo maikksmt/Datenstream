@@ -1,0 +1,7 @@
+dist
+src/api/schema.d.ts
+openapi.yaml
+public/geo
+package-lock.json
+test-results
+playwright-report

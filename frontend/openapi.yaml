@@ -1,0 +1,1317 @@
+openapi: 3.0.3
+info:
+  title: Datenstream API
+  version: 0.1.0
+  description: 'Lesende API für Wasserstände der Bundeswasserstraßen (Quelle: PEGELONLINE,
+    WSV). Ungeprüfte Rohdaten. Keine amtliche Hochwasserwarnung.'
+paths:
+  /api/v1/dashboards/:
+    get:
+      operationId: dashboards_list
+      summary: Aktive Dashboards
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardCatalog'
+          description: ''
+  /api/v1/hydrology/dashboard/:
+    get:
+      operationId: hydrology_dashboard
+      summary: Zusammenhängender Stand des Pegelmonitors
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/v1/hydrology/stations/:
+    get:
+      operationId: stations_list
+      summary: Stationsliste
+      parameters:
+      - in: query
+        name: bbox
+        schema:
+          type: string
+        description: west,south,east,north (EPSG:4326)
+      - in: query
+        name: freshness
+        schema:
+          type: string
+          enum:
+          - fresh
+          - stale
+          - unknown
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -name
+          - -water
+          - name
+          - water
+          default: name
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Standard 100, höchstens 500
+      - in: query
+        name: reference_state
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - unknown
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Teil von Stationsname oder Pegelnummer
+      - in: query
+        name: water
+        schema:
+          type: string
+        description: exakter Gewässername
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStationListItemList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/hydrology/stations.geojson:
+    get:
+      operationId: stations_geojson
+      description: Mit snapshot wird die Karte passend zu einem Dashboard-Stand geliefert,
+        solange dieser zwischengespeichert ist; sonst der aktuelle Stand.
+      summary: Kartenstand aller Stationen mit Position
+      parameters:
+      - in: query
+        name: bbox
+        schema:
+          type: string
+        description: west,south,east,north (EPSG:4326)
+      - in: query
+        name: snapshot
+        schema:
+          type: string
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureCollection'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/hydrology/stations/{station_id}/:
+    get:
+      operationId: stations_retrieve
+      summary: Stammdaten und Zeitreihen einer Station
+      parameters:
+      - in: path
+        name: station_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/hydrology/timeseries/{series_id}/aggregates/:
+    get:
+      operationId: timeseries_aggregates
+      description: min/max/mean/first/last und Abdeckung je Gruppe, höchstens 365
+        Tage. Tage beziehen sich auf die Anzeigezeitzone. Gruppen ohne Messung fehlen.
+      summary: Stunden- oder Tageswerte einer Wasserstandsreihe
+      parameters:
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date-time
+        description: 'Standard: jetzt'
+      - in: query
+        name: resolution
+        schema:
+          type: string
+          enum:
+          - day
+          - hour
+          default: hour
+      - in: path
+        name: series_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date-time
+        description: ISO 8601 mit Offset oder Z
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aggregate'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/hydrology/timeseries/{series_id}/measurements/:
+    get:
+      operationId: timeseries_measurements
+      description: 'Standard: letzte 24 h, höchstens 7 Tage. Folgeseiten über next
+        laden.'
+      summary: Rohwerte einer Wasserstandsreihe
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date-time
+        description: 'Standard: jetzt'
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: höchstens 5000
+      - in: path
+        name: series_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date-time
+        description: ISO 8601 mit Offset oder Z
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementPage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/status/:
+    get:
+      operationId: status
+      summary: Reduzierte Datenverfügbarkeit
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: ''
+components:
+  schemas:
+    Aggregate:
+      type: object
+      properties:
+        time_series_id:
+          type: string
+          format: uuid
+        unit:
+          type: string
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        start:
+          type: string
+          format: date-time
+          readOnly: true
+        end:
+          type: string
+          format: date-time
+          readOnly: true
+        resolution:
+          $ref: '#/components/schemas/ResolutionEnum'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bucket'
+      required:
+      - data_mode
+      - end
+      - resolution
+      - results
+      - start
+      - time_series_id
+      - unit
+    Bucket:
+      type: object
+      properties:
+        start:
+          type: string
+          format: date-time
+          readOnly: true
+        min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        mean:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        first:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        last:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        count:
+          type: integer
+        expected:
+          type: integer
+          nullable: true
+      required:
+      - count
+      - expected
+      - first
+      - last
+      - max
+      - mean
+      - min
+      - start
+    Change:
+      type: object
+      properties:
+        difference:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        unit:
+          type: string
+        from_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        from_measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+        to_measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+        span_seconds:
+          type: integer
+      required:
+      - difference
+      - from_measured_at
+      - from_value
+      - span_seconds
+      - to_measured_at
+      - unit
+    Counts:
+      type: object
+      properties:
+        total:
+          type: integer
+        on_map:
+          type: integer
+        fresh:
+          type: integer
+        stale:
+          type: integer
+        unknown:
+          type: integer
+        disturbed:
+          type: integer
+          description: überschneidet sich mit fresh/stale/unknown
+        with_change:
+          type: integer
+      required:
+      - disturbed
+      - fresh
+      - on_map
+      - stale
+      - total
+      - unknown
+      - with_change
+    Coverage:
+      type: object
+      properties:
+        count:
+          type: integer
+        expected:
+          type: integer
+          nullable: true
+      required:
+      - count
+      - expected
+    Dashboard:
+      type: object
+      properties:
+        snapshot_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        server_time:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Serverzeit der Antwort, nicht zwischengespeichert
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        system_state:
+          $ref: '#/components/schemas/SystemStateEnum'
+        source:
+          allOf:
+          - $ref: '#/components/schemas/Source'
+          nullable: true
+        last_successful_import_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        imports:
+          $ref: '#/components/schemas/Imports'
+        history:
+          $ref: '#/components/schemas/HistoryCoverage'
+        refresh_seconds:
+          type: integer
+        focus_seconds:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/Counts'
+        reference_counts:
+          allOf:
+          - $ref: '#/components/schemas/ReferenceCounts'
+          description: nur frische Messwerte
+        trend_counts:
+          allOf:
+          - $ref: '#/components/schemas/TrendCounts'
+          description: 24-h-Änderung der Pegel ohne Tideeinfluss
+        rankings:
+          $ref: '#/components/schemas/Rankings'
+        focus:
+          type: array
+          items:
+            $ref: '#/components/schemas/FocusEntry'
+      required:
+      - counts
+      - data_mode
+      - focus
+      - focus_seconds
+      - generated_at
+      - history
+      - imports
+      - last_successful_import_at
+      - rankings
+      - reference_counts
+      - refresh_seconds
+      - server_time
+      - snapshot_id
+      - source
+      - system_state
+      - trend_counts
+    DashboardCatalog:
+      type: object
+      properties:
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardItem'
+      required:
+      - data_mode
+      - results
+    DashboardItem:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        path:
+          type: string
+      required:
+      - description
+      - path
+      - slug
+      - title
+    DataModeEnum:
+      enum:
+      - live
+      - demo
+      type: string
+      description: |-
+        * `live` - live
+        * `demo` - demo
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        fields:
+          type: object
+          additionalProperties: {}
+        request_id:
+          type: string
+          nullable: true
+      required:
+      - code
+      - detail
+      - request_id
+    Feature:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/FeatureTypeEnum'
+        id:
+          type: string
+          format: uuid
+        geometry:
+          $ref: '#/components/schemas/Point'
+        properties:
+          $ref: '#/components/schemas/FeatureProperties'
+      required:
+      - geometry
+      - id
+      - properties
+      - type
+    FeatureCollection:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/FeatureCollectionTypeEnum'
+        snapshot_id:
+          type: string
+          nullable: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        without_location:
+          type: integer
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feature'
+      required:
+      - data_mode
+      - features
+      - generated_at
+      - snapshot_id
+      - type
+      - without_location
+    FeatureCollectionTypeEnum:
+      enum:
+      - FeatureCollection
+      type: string
+      description: '* `FeatureCollection` - FeatureCollection'
+    FeatureProperties:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        water:
+          type: string
+          nullable: true
+        tidal:
+          $ref: '#/components/schemas/TidalEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+          nullable: true
+        unit:
+          type: string
+        measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        age_seconds:
+          type: integer
+          nullable: true
+        freshness:
+          $ref: '#/components/schemas/FreshnessEnum'
+        fresh_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: danach gilt der Wert als alt
+        quality:
+          $ref: '#/components/schemas/QualityEnum'
+        reference_state:
+          $ref: '#/components/schemas/ReferenceStateEnum'
+      required:
+      - age_seconds
+      - fresh_until
+      - freshness
+      - id
+      - measured_at
+      - name
+      - quality
+      - reference_state
+      - tidal
+      - unit
+      - value
+      - water
+    FeatureTypeEnum:
+      enum:
+      - Feature
+      type: string
+      description: '* `Feature` - Feature'
+    FocusEntry:
+      type: object
+      properties:
+        station:
+          $ref: '#/components/schemas/Station'
+        level:
+          $ref: '#/components/schemas/Level'
+        change:
+          allOf:
+          - $ref: '#/components/schemas/Change'
+          nullable: true
+        suitable:
+          type: boolean
+          description: frisch und ohne Störungshinweis
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reference'
+      required:
+      - change
+      - level
+      - references
+      - station
+      - suitable
+    FreshnessEnum:
+      enum:
+      - fresh
+      - stale
+      - unknown
+      type: string
+      description: |-
+        * `fresh` - fresh
+        * `stale` - stale
+        * `unknown` - unknown
+    HistoryCoverage:
+      type: object
+      properties:
+        expected:
+          type: integer
+        ready:
+          type: integer
+          description: Reihen mit mindestens 24 h Abgleich
+        complete:
+          type: boolean
+      required:
+      - complete
+      - expected
+      - ready
+    Imports:
+      type: object
+      properties:
+        catalog:
+          $ref: '#/components/schemas/JobState'
+        current:
+          $ref: '#/components/schemas/JobState'
+        history:
+          $ref: '#/components/schemas/JobState'
+      required:
+      - catalog
+      - current
+      - history
+    JobState:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        last_success_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - last_success_at
+      - state
+    Level:
+      type: object
+      properties:
+        time_series_id:
+          type: string
+          format: uuid
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+          nullable: true
+        unit:
+          type: string
+        measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        age_seconds:
+          type: integer
+          nullable: true
+        freshness:
+          $ref: '#/components/schemas/FreshnessEnum'
+        fresh_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: danach gilt der Wert als alt
+        quality:
+          $ref: '#/components/schemas/QualityEnum'
+        reference_state:
+          allOf:
+          - $ref: '#/components/schemas/ReferenceStateEnum'
+          description: |-
+            Lage zu MNW/MHW laut Quelle, keine Warnstufe
+
+            * `low` - low
+            * `normal` - normal
+            * `high` - high
+            * `unknown` - unknown
+        source_state_mnw_mhw:
+          type: string
+          nullable: true
+        source_state_nsw_hsw:
+          type: string
+          nullable: true
+        source_comment:
+          type: string
+          nullable: true
+        equidistance_minutes:
+          type: integer
+          nullable: true
+      required:
+      - age_seconds
+      - equidistance_minutes
+      - fresh_until
+      - freshness
+      - measured_at
+      - quality
+      - reference_state
+      - source_comment
+      - source_state_mnw_mhw
+      - source_state_nsw_hsw
+      - time_series_id
+      - unit
+      - value
+    Measurement:
+      type: object
+      properties:
+        measured_at:
+          type: string
+          format: date-time
+          readOnly: true
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+      required:
+      - measured_at
+      - value
+    MeasurementPage:
+      type: object
+      properties:
+        time_series_id:
+          type: string
+          format: uuid
+        unit:
+          type: string
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        start:
+          type: string
+          format: date-time
+          readOnly: true
+        end:
+          type: string
+          format: date-time
+          readOnly: true
+        equidistance_minutes:
+          type: integer
+          nullable: true
+        coverage:
+          allOf:
+          - $ref: '#/components/schemas/Coverage'
+          description: gesamtes Zeitfenster, nicht nur diese Seite
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Measurement'
+      required:
+      - coverage
+      - data_mode
+      - end
+      - equidistance_minutes
+      - next
+      - previous
+      - results
+      - start
+      - time_series_id
+      - unit
+    PaginatedStationListItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StationListItem'
+    Point:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/PointTypeEnum'
+        coordinates:
+          type: array
+          items:
+            type: number
+            format: double
+          description: Länge, Breite
+          maxItems: 2
+          minItems: 2
+      required:
+      - coordinates
+      - type
+    PointTypeEnum:
+      enum:
+      - Point
+      type: string
+      description: '* `Point` - Point'
+    QualityEnum:
+      enum:
+      - unverified
+      - disturbed
+      - missing
+      - unit_conflict
+      type: string
+      description: |-
+        * `unverified` - unverified
+        * `disturbed` - disturbed
+        * `missing` - missing
+        * `unit_conflict` - unit_conflict
+    RankingEntry:
+      type: object
+      properties:
+        station:
+          $ref: '#/components/schemas/Station'
+        level:
+          $ref: '#/components/schemas/Level'
+        change:
+          $ref: '#/components/schemas/Change'
+      required:
+      - change
+      - level
+      - station
+    Rankings:
+      type: object
+      properties:
+        rising:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingEntry'
+        falling:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingEntry'
+        tidal:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingEntry'
+          description: Tidepegel und Pegel mit ungeklärter Tide
+      required:
+      - falling
+      - rising
+      - tidal
+    Reference:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,6})?$
+        unit:
+          type: string
+        validity:
+          type: object
+          additionalProperties: {}
+          description: Originalangaben der Quelle
+      required:
+      - code
+      - name
+      - unit
+      - validity
+      - value
+    ReferenceCounts:
+      type: object
+      properties:
+        low:
+          type: integer
+        normal:
+          type: integer
+        high:
+          type: integer
+        unknown:
+          type: integer
+      required:
+      - high
+      - low
+      - normal
+      - unknown
+    ReferenceStateEnum:
+      enum:
+      - low
+      - normal
+      - high
+      - unknown
+      type: string
+      description: |-
+        * `low` - low
+        * `normal` - normal
+        * `high` - high
+        * `unknown` - unknown
+    ResolutionEnum:
+      enum:
+      - hour
+      - day
+      type: string
+      description: |-
+        * `hour` - hour
+        * `day` - day
+    Series:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        equidistance_minutes:
+          type: integer
+          nullable: true
+        imported:
+          type: boolean
+          description: Messwerte werden derzeit nur für W importiert
+        latest_observed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        history_reconciled_from:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        history_reconciled_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        gauge_zero:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reference'
+      required:
+      - code
+      - equidistance_minutes
+      - gauge_zero
+      - history_reconciled_from
+      - history_reconciled_until
+      - id
+      - imported
+      - latest_observed_at
+      - name
+      - references
+      - unit
+    Source:
+      type: object
+      properties:
+        name:
+          type: string
+        attribution:
+          type: string
+        documentation_url:
+          type: string
+        license_name:
+          type: string
+        license_url:
+          type: string
+      required:
+      - attribution
+      - documentation_url
+      - license_name
+      - license_url
+      - name
+    StateEnum:
+      enum:
+      - ok
+      - delayed
+      - failing
+      - never
+      type: string
+      description: |-
+        * `ok` - ok
+        * `delayed` - delayed
+        * `failing` - failing
+        * `never` - never
+    Station:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        external_id:
+          type: string
+          description: Stations-UUID der Datenquelle
+        name:
+          type: string
+        longname:
+          type: string
+        water:
+          type: string
+          nullable: true
+        river_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,3})?$
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        tidal:
+          $ref: '#/components/schemas/TidalEnum'
+      required:
+      - external_id
+      - id
+      - latitude
+      - longitude
+      - longname
+      - name
+      - river_km
+      - tidal
+      - water
+    StationDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        external_id:
+          type: string
+          description: Stations-UUID der Datenquelle
+        name:
+          type: string
+        longname:
+          type: string
+        water:
+          type: string
+          nullable: true
+        river_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,3})?$
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        tidal:
+          $ref: '#/components/schemas/TidalEnum'
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        level:
+          allOf:
+          - $ref: '#/components/schemas/Level'
+          nullable: true
+        number:
+          type: string
+        agency:
+          type: string
+        remark:
+          type: string
+        tidal_source:
+          type: string
+        active:
+          type: boolean
+        change:
+          allOf:
+          - $ref: '#/components/schemas/Change'
+          nullable: true
+          description: 24-h-Änderung des Wasserstands
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/Series'
+      required:
+      - active
+      - agency
+      - change
+      - data_mode
+      - external_id
+      - id
+      - latitude
+      - level
+      - longitude
+      - longname
+      - name
+      - number
+      - remark
+      - river_km
+      - series
+      - tidal
+      - tidal_source
+      - water
+    StationListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        external_id:
+          type: string
+          description: Stations-UUID der Datenquelle
+        name:
+          type: string
+        longname:
+          type: string
+        water:
+          type: string
+          nullable: true
+        river_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,3})?$
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        tidal:
+          $ref: '#/components/schemas/TidalEnum'
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        level:
+          allOf:
+          - $ref: '#/components/schemas/Level'
+          nullable: true
+      required:
+      - data_mode
+      - external_id
+      - id
+      - latitude
+      - level
+      - longitude
+      - longname
+      - name
+      - river_km
+      - tidal
+      - water
+    Status:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        data_mode:
+          $ref: '#/components/schemas/DataModeEnum'
+        system_state:
+          $ref: '#/components/schemas/SystemStateEnum'
+        source:
+          allOf:
+          - $ref: '#/components/schemas/Source'
+          nullable: true
+        imports:
+          $ref: '#/components/schemas/Imports'
+        history:
+          $ref: '#/components/schemas/HistoryCoverage'
+        scheduler_alive:
+          type: boolean
+      required:
+      - data_mode
+      - generated_at
+      - history
+      - imports
+      - scheduler_alive
+      - source
+      - system_state
+    SystemStateEnum:
+      enum:
+      - initial
+      - building
+      - ok
+      - degraded
+      type: string
+      description: |-
+        * `initial` - initial
+        * `building` - building
+        * `ok` - ok
+        * `degraded` - degraded
+    TidalEnum:
+      enum:
+      - inland
+      - tidal
+      - unknown
+      type: string
+      description: |-
+        * `inland` - inland
+        * `tidal` - tidal
+        * `unknown` - unknown
+    TrendCounts:
+      type: object
+      properties:
+        rising:
+          type: integer
+        steady:
+          type: integer
+        falling:
+          type: integer
+      required:
+      - falling
+      - rising
+      - steady
