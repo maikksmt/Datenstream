@@ -33,6 +33,8 @@ export function SystemPage() {
               </Notice>
             )}
             <Services data={data} />
+            <Backups data={data} reload={resource.reload} />
+            <Notifications data={data} reload={resource.reload} />
             <Runners data={data} reload={resource.reload} />
             <Schedules />
             <Panel title="Server">
@@ -110,6 +112,133 @@ function Services({ data }: { data: System }) {
           { title: 'Angabe', cell: (row) => row.text },
         ]}
       />
+    </Panel>
+  )
+}
+
+function Backups({ data, reload }: { data: System; reload: () => void }) {
+  const { session } = useSession()
+  const { run, busy, feedback } = useAction()
+  const { backups } = data
+  const pending = backups.runs.some((row) => row.state === 'requested' || row.state === 'running')
+  const tone = { requested: 'idle', running: 'idle', succeeded: 'ok', failed: 'bad' } as const
+  if (!backups.enabled) {
+    return (
+      <Panel title="Sicherungen">
+        <p>
+          Automatische Sicherungen laufen nur im Produktionsbetrieb. Hier ist der Sicherungsdienst
+          nicht eingerichtet.
+        </p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Sicherungen">
+      <p>
+        Täglich um {backups.time} Uhr, Restore-Probe alle {count(backups.verify_days)} Tage.{' '}
+        {backups.external
+          ? 'Eine verschlüsselte Kopie geht an das externe Ziel.'
+          : 'Es ist kein externes Ziel eingerichtet, die Sicherungen liegen nur auf diesem Server.'}
+      </p>
+      <Table
+        rows={backups.runs}
+        rowKey={(row) => String(row.id)}
+        empty="Noch keine Sicherung."
+        columns={[
+          { title: 'Zeit', cell: (row) => at(row.finished_at ?? row.requested_at) },
+          {
+            title: 'Zustand',
+            cell: (row) => (
+              <>
+                <Badge tone={tone[row.state]}>{row.state_label}</Badge>
+                {row.error && ` ${row.error}`}
+              </>
+            ),
+          },
+          { title: 'Größe', cell: (row) => bytes(row.size_bytes) },
+          { title: 'Extern', cell: (row) => (row.external_at ? 'kopiert' : 'nein') },
+          {
+            title: 'Restore geprüft',
+            cell: (row) =>
+              row.verified_at
+                ? row.verified_from === 'external'
+                  ? 'ja, aus externer Kopie'
+                  : 'ja, aus lokaler Datei'
+                : 'nicht bei diesem Lauf',
+          },
+        ]}
+      />
+      {session.user?.role === 'Administrator' && (
+        <button
+          disabled={busy || pending}
+          onClick={() => {
+            void run(() => call('POST', 'system/backup/'), 'Sicherung angefordert.').then(reload)
+          }}
+        >
+          {pending ? 'Sicherung läuft …' : 'Jetzt sichern'}
+        </button>
+      )}
+      {feedback}
+    </Panel>
+  )
+}
+
+const CHANNELS = { ntfy: 'ntfy', email: 'E-Mail' } as const
+
+function Notifications({ data, reload }: { data: System; reload: () => void }) {
+  const { session } = useSession()
+  const { run, busy, feedback } = useAction()
+  const { notifications } = data
+  const test = notifications.last_test
+  return (
+    <Panel title="Benachrichtigung">
+      <Facts
+        items={[
+          [
+            'Wege',
+            notifications.channels.length
+              ? notifications.channels.map((name) => CHANNELS[name]).join(', ')
+              : 'nicht eingerichtet',
+          ],
+          [
+            'Externe Ausfallmeldung',
+            notifications.heartbeat ? 'Lebenszeichen je Minute' : 'nicht eingerichtet',
+          ],
+          [
+            'Letzte Testmeldung',
+            test
+              ? `${at(test.at)}: ${test.error || 'zugestellt'}`
+              : 'keine in den letzten 24 Stunden',
+          ],
+        ]}
+      />
+      <Table
+        rows={notifications.alerts}
+        rowKey={(row) => row.key}
+        empty="Keine offene Störung."
+        columns={[
+          { title: 'Störung', cell: (row) => row.text },
+          { title: 'Seit', cell: (row) => at(row.opened_at) },
+          {
+            title: 'Gemeldet',
+            cell: (row) =>
+              row.delivery_error || (row.notified_at ? at(row.notified_at) : 'noch nicht'),
+          },
+        ]}
+      />
+      {session.user?.role === 'Administrator' && notifications.channels.length > 0 && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            void run(() => call('POST', 'system/notify-test/'), 'Testmeldung wird gesendet.').then(
+              reload,
+            )
+          }}
+        >
+          Testmeldung senden
+        </button>
+      )}
+      {feedback}
     </Panel>
   )
 }

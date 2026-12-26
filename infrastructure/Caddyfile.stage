@@ -20,7 +20,9 @@
 		}
 	}
 	@interfaces path /stage-api/* /api/* /internal/* /admin* /health/*
-	respond @interfaces 404
+	handle @interfaces {
+		respond 404
+	}
 
 	handle {
 		root * /srv/frontend

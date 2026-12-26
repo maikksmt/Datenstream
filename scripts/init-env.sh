@@ -14,9 +14,9 @@ fernet() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '\n'; }
 umask 077
 if [ -e "$target" ]; then
     added=
-    for name in RUNNER_TOKEN CREDENTIALS_KEYS; do
+    for name in RUNNER_TOKEN CREDENTIALS_KEYS RESTIC_PASSWORD; do
         grep -q "^$name=" "$target" && continue
-        [ "$name" = RUNNER_TOKEN ] && value=$(random 48) || value=$(fernet)
+        [ "$name" = CREDENTIALS_KEYS ] && value=$(fernet) || value=$(random 48)
         # Eine fehlende letzte Zeilenschaltung darf keinen vorhandenen Wert verlängern.
         [ -z "$(tail -c 1 "$target")" ] || echo >> "$target"
         printf '%s=%s\n' "$name" "$value" >> "$target"
@@ -32,11 +32,13 @@ trap 'rm -f "$tmp"' EXIT
 secret=$(random 64)
 password=$(random 32)
 runner=$(random 48)
+backup=$(random 48)
 credentials=$(fernet)
 [ "${#secret}" -eq 64 ] && [ "${#password}" -eq 32 ] &&
-    [ "${#runner}" -eq 48 ] && [ "${#credentials}" -eq 44 ] || { echo "Zufallswerte konnten nicht erzeugt werden." >&2; exit 1; }
+    [ "${#runner}" -eq 48 ] && [ "${#backup}" -eq 48 ] && [ "${#credentials}" -eq 44 ] || { echo "Zufallswerte konnten nicht erzeugt werden." >&2; exit 1; }
 sed -e "s/^DJANGO_SECRET_KEY=\$/DJANGO_SECRET_KEY=$secret/" \
     -e "s/^POSTGRES_PASSWORD=\$/POSTGRES_PASSWORD=$password/" \
+    -e "s/^RESTIC_PASSWORD=\$/RESTIC_PASSWORD=$backup/" \
     -e "s/^RUNNER_TOKEN=\$/RUNNER_TOKEN=$runner/" \
     -e "s/^CREDENTIALS_KEYS=\$/CREDENTIALS_KEYS=$credentials/" "$template" > "$tmp"
 mv "$tmp" "$target"

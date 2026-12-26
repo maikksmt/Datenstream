@@ -25,6 +25,9 @@ from apps.hydrology.services.sources import (
     visible_source_slug,
 )
 from apps.hydrology.services.states import water_level_series
+from apps.operations import tasks as operations_tasks
+from apps.operations.models import Alert, BackupRun
+from apps.operations.services import backup, conditions, notify
 from apps.retention.models import RetentionPolicy, RetentionRun
 from apps.retention.services import policy
 from apps.streams.models import Runner, StreamControl, StreamingTarget, StreamProfile, StreamRun
@@ -38,14 +41,26 @@ from .base import ControlView, Refused
 
 
 def _all_warnings(now) -> list[dict]:
-    result = telemetry.warnings(now)
-    if StreamControl.load().schedules_paused:
-        result.append({"key": "schedules", "text": "Alle Zeitpläne sind angehalten."})
-    if not readiness.online_runners().exists():
-        result.append(
-            {"key": "runner", "text": "Kein Runner verbunden. Streams können nicht starten."}
-        )
-    return result
+    return [{"key": item.key, "text": item.text} for item in conditions.current(now)]
+
+
+def _backups() -> dict:
+    return {
+        "enabled": settings.BACKUP["ENABLED"],
+        "external": settings.BACKUP["REPOSITORY"],
+        "time": settings.BACKUP["TIME"],
+        "verify_days": settings.BACKUP["VERIFY_DAYS"],
+        "runs": BackupRun.objects.select_related("requested_by")[:10],
+    }
+
+
+def _notifications() -> dict:
+    return {
+        "channels": notify.channels(),
+        "heartbeat": bool(settings.NOTIFY["HEARTBEAT_URL"]),
+        "last_test": cache.get(notify.LAST_TEST),
+        "alerts": Alert.objects.filter(resolved_at=None),
+    }
 
 
 class OverviewView(ControlView):
@@ -124,9 +139,52 @@ class SystemView(ControlView):
                 )
             ],
             "capacity": readiness.capacity(),
+            "backups": _backups(),
+            "notifications": _notifications(),
             "warnings": _all_warnings(now),
         }
         return Response(s.SystemSerializer(data).data)
+
+
+class BackupView(ControlView):
+    write_permission = roles.RETENTION
+    audit_action = "sicherung_anfordern"
+
+    @extend_schema(
+        operation_id="control_backup",
+        summary="Sicherung anfordern",
+        description="Ausgeführt wird sie vom eigenen Sicherungsdienst.",
+        request=None,
+        responses={202: s.BackupsSerializer},
+    )
+    def post(self, request):
+        if not settings.BACKUP["ENABLED"]:
+            raise Refused("Automatische Sicherungen sind auf diesem Server nicht eingerichtet.")
+        if not backup.request(request.user):
+            raise Refused("Es ist bereits eine Sicherung angefordert.")
+        audit.log(self.audit_action, request=request, label="Datenbank")
+        return Response(s.BackupsSerializer(_backups()).data, status=202)
+
+
+class NotifyTestView(ControlView):
+    write_permission = roles.RETENTION
+    audit_action = "benachrichtigung_testen"
+
+    @extend_schema(
+        operation_id="control_notify_test",
+        summary="Testmeldung über alle eingerichteten Wege senden",
+        request=None,
+        responses={202: s.NotificationsSerializer},
+    )
+    def post(self, request):
+        if not notify.channels():
+            raise Refused("Es ist kein Benachrichtigungsweg eingerichtet.")
+        try:
+            operations_tasks.notify_test.apply_async(expires=120, retry=False)
+        except (BrokerError, OSError) as exc:
+            raise Refused("Die Warteschlange ist nicht erreichbar.") from exc
+        audit.log(self.audit_action, request=request, label="Benachrichtigung")
+        return Response(s.NotificationsSerializer(_notifications()).data, status=202)
 
 
 class ParallelView(ControlView):

@@ -1413,6 +1413,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/System'
           description: ''
+  /api/control/system/backup/:
+    post:
+      operationId: control_backup
+      description: Ausgeführt wird sie vom eigenen Sicherungsdienst.
+      summary: Sicherung anfordern
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backups'
+          description: ''
+  /api/control/system/notify-test/:
+    post:
+      operationId: control_notify_test
+      summary: Testmeldung über alle eingerichteten Wege senden
+      tags:
+      - control
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notifications'
+          description: ''
   /api/control/system/parallel/:
     put:
       operationId: control_parallel
@@ -1896,6 +1927,30 @@ components:
       - start
       - time_series_id
       - unit
+    Alert:
+      type: object
+      properties:
+        key:
+          type: string
+        text:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+          readOnly: true
+        notified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        delivery_error:
+          type: string
+      required:
+      - delivery_error
+      - key
+      - notified_at
+      - opened_at
+      - text
     Allowed:
       type: object
       properties:
@@ -1980,6 +2035,89 @@ components:
           type: string
       required:
       - authorization_url
+    BackupRun:
+      type: object
+      properties:
+        id:
+          type: integer
+        state:
+          $ref: '#/components/schemas/BackupRunState'
+        state_label:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+          readOnly: true
+        requested_by:
+          type: string
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        size_bytes:
+          type: integer
+          nullable: true
+        external_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        verified_from:
+          type: string
+        error:
+          type: string
+      required:
+      - error
+      - external_at
+      - finished_at
+      - id
+      - requested_at
+      - size_bytes
+      - state
+      - state_label
+      - verified_at
+      - verified_from
+    BackupRunState:
+      enum:
+      - requested
+      - running
+      - succeeded
+      - failed
+      type: string
+      description: |-
+        * `requested` - angefordert
+        * `running` - läuft
+        * `succeeded` - erfolgreich
+        * `failed` - fehlgeschlagen
+    Backups:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        external:
+          type: boolean
+          description: Kopie außerhalb des Servers eingerichtet
+        time:
+          type: string
+        verify_days:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupRun'
+      required:
+      - enabled
+      - external
+      - runs
+      - time
+      - verify_days
     BroadcastPlan:
       type: object
       properties:
@@ -2135,6 +2273,14 @@ components:
       - span_seconds
       - to_measured_at
       - unit
+    ChannelsEnum:
+      enum:
+      - ntfy
+      - email
+      type: string
+      description: |-
+        * `ntfy` - ntfy
+        * `email` - email
     Check:
       type: object
       properties:
@@ -3402,6 +3548,41 @@ components:
       required:
       - name
       - slug
+    Notifications:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelsEnum'
+        heartbeat:
+          type: boolean
+          description: Lebenszeichen an eine externe Überwachung
+        last_test:
+          allOf:
+          - $ref: '#/components/schemas/NotifyResult'
+          nullable: true
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alert'
+      required:
+      - alerts
+      - channels
+      - heartbeat
+      - last_test
+    NotifyResult:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        error:
+          type: string
+      required:
+      - at
+      - error
     Occurrence:
       type: object
       properties:
@@ -5159,11 +5340,16 @@ components:
             $ref: '#/components/schemas/Runner'
         capacity:
           $ref: '#/components/schemas/Capacity'
+        backups:
+          $ref: '#/components/schemas/Backups'
+        notifications:
+          $ref: '#/components/schemas/Notifications'
         warnings:
           type: array
           items:
             $ref: '#/components/schemas/Warning'
       required:
+      - backups
       - broker
       - cache_ok
       - capacity
@@ -5172,6 +5358,7 @@ components:
       - growth
       - heartbeats
       - host
+      - notifications
       - runners
       - version
       - warnings

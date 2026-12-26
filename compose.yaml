@@ -34,14 +34,30 @@ x-backend-env: &backend-env
   FRESHNESS_MINUTES_FALLBACK: ${FRESHNESS_MINUTES_FALLBACK:-60}
   API_THROTTLE_RATE: ${API_THROTTLE_RATE:-240/min}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
-  # Control Center und Streaming. Ohne Token meldet sich kein Runner an.
-  RUNNER_TOKEN: ${RUNNER_TOKEN:-}
-  CREDENTIALS_KEYS: ${CREDENTIALS_KEYS:-}
   CONTROL_BASE_URL: ${CONTROL_BASE_URL:-http://localhost:8080}
   YOUTUBE_PROVIDER: ${YOUTUBE_PROVIDER:-google}
   YOUTUBE_DAILY_QUOTA: ${YOUTUBE_DAILY_QUOTA:-10000}
+  BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
+  BACKUP_TIME: ${BACKUP_TIME:-02:30}
+  BACKUP_VERIFY_DAYS: ${BACKUP_VERIFY_DAYS:-7}
+  # Die Zugangsdaten selbst erhält nur der Dienst backup.
+  BACKUP_EXTERNAL: ${RESTIC_REPOSITORY:+true}
+
+# Zugangsdaten nur für Webdienst und Steuerungs-Worker, nicht für Importe und Zeitgeber.
+x-control-env: &control-env
+  <<: *backend-env
+  CREDENTIALS_KEYS: ${CREDENTIALS_KEYS:-}
   GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
   GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+  NOTIFY_NTFY_URL: ${NOTIFY_NTFY_URL:-}
+  NOTIFY_NTFY_TOKEN: ${NOTIFY_NTFY_TOKEN:-}
+  NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+  NOTIFY_HEARTBEAT_URL: ${NOTIFY_HEARTBEAT_URL:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
 
 x-backend: &backend
   environment: *backend-env
@@ -58,7 +74,11 @@ x-alive: &alive
 
 services:
   db:
-    image: postgis/postgis:17-3.7@sha256:c4c424f996dad4a871e94ec161c8cebe9721e7654d5cef36a3d2b0b94be5d30a
+    build:
+      context: .
+      target: database
+    # Eigene feste Kennung: Ein neuer Anwendungsstand startet die Datenbank nicht neu.
+    image: datenstream-db:17-postgis3.7.0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-datenstream}
       POSTGRES_USER: ${POSTGRES_USER:-datenstream}
@@ -94,6 +114,10 @@ services:
 
   web:
     <<: *backend
+    environment:
+      <<: *control-env
+      # Ohne Token meldet sich kein Runner an.
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
     networks: [data, egress, control]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -120,6 +144,7 @@ services:
   # Zeitpläne, YouTube-Abgleich und Kennzahlen warten nie hinter langen Importen.
   control-worker:
     <<: *backend
+    environment: *control-env
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1", "--queues=control"]
     healthcheck: *alive
     depends_on: *backend-ready

@@ -16,6 +16,8 @@ urlpatterns = [
     path("options/stations/", operations.StationOptionsView.as_view()),
     path("system/", operations.SystemView.as_view()),
     path("system/parallel/", operations.ParallelView.as_view()),
+    path("system/backup/", operations.BackupView.as_view()),
+    path("system/notify-test/", operations.NotifyTestView.as_view()),
     path("audit/", operations.AuditView.as_view()),
     path("emergency-stop/", operations.EmergencyStopView.as_view()),
     path("schedules/pause/", operations.SchedulePauseView.as_view()),

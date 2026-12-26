@@ -217,30 +217,3 @@ def growth(now=None) -> dict:
         result["bytes_per_day"] = int(per_day)
         result["bytes_in_365_days"] = int(rows[-1][1] + 365 * per_day) if per_day > 0 else None
     return result
-
-
-def warnings(now, disk_minimum: float = 0.1) -> list[dict]:
-    """Sichtbare Betriebswarnungen aus vorhandenen Messwerten."""
-    result = []
-    values = host()
-    if values["disk_total"] and values["disk_free"] / values["disk_total"] < disk_minimum:
-        result.append(
-            {
-                "key": "disk",
-                "text": "Auf dem Docker-Host sind weniger als 10 % des Speicherplatzes frei.",
-            }
-        )
-    beats = heartbeats(now)
-    if not beats["beat"]["ok"]:
-        result.append({"key": "beat", "text": "Der Zeitgeber (Beat) meldet sich nicht."})
-    if not beats["worker"]["ok"]:
-        result.append({"key": "worker", "text": "Der Import-Worker meldet sich nicht."})
-    if not beats["control_worker"]["ok"]:
-        result.append(
-            {
-                "key": "control_worker",
-                "text": "Der Steuerungs-Worker meldet sich nicht. Zeitpläne und YouTube-Abgleich "
-                "ruhen; Start und Stop lokaler Ausgaben funktionieren weiter.",
-            }
-        )
-    return result

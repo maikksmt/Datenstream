@@ -1,5 +1,6 @@
 """Gemeinsame Einstellungen. Umgebungsspezifisches steht in local/test/production."""
 
+import re
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -33,6 +34,7 @@ INSTALLED_APPS = [
     "apps.streams",
     "apps.youtube",
     "apps.retention",
+    "apps.operations",
     # Zuletzt: legt nach den Migrationen die Rollen mit allen Berechtigungen an.
     "apps.control",
 ]
@@ -186,6 +188,41 @@ if YOUTUBE["TEST_PROVIDER"]:
         "API_URL": f"{_simulator}/v3",
     }
 
+# --- Betrieb --------------------------------------------------------------------
+_BACKUP_TIME = env.text("BACKUP_TIME", "02:30")
+if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", _BACKUP_TIME):
+    raise ImproperlyConfigured("BACKUP_TIME erwartet eine Uhrzeit wie 02:30.")
+BACKUP = {
+    "ENABLED": env.boolean("BACKUP_ENABLED", False),
+    "TIME": _BACKUP_TIME,
+    "DIR": env.text("BACKUP_DIR", "/backups"),
+    "KEEP_LOCAL": env.integer("BACKUP_KEEP_LOCAL", 3, minimum=1),
+    "VERIFY_DAYS": env.integer("BACKUP_VERIFY_DAYS", 7, minimum=1, maximum=90),
+    # Zugangsdaten des Repositorys erhält nur der Container backup, hier zählt nur, ob es eins gibt.
+    "REPOSITORY": env.boolean("BACKUP_EXTERNAL", False),
+    "KEEP": {
+        "daily": env.integer("BACKUP_KEEP_DAILY", 7, minimum=1),
+        "weekly": env.integer("BACKUP_KEEP_WEEKLY", 4),
+        "monthly": env.integer("BACKUP_KEEP_MONTHLY", 6),
+    },
+}
+NOTIFY = {
+    "NTFY_URL": env.text("NOTIFY_NTFY_URL", ""),
+    "NTFY_TOKEN": env.text("NOTIFY_NTFY_TOKEN", ""),
+    "EMAIL_TO": env.words("NOTIFY_EMAIL_TO"),
+    "HEARTBEAT_URL": env.text("NOTIFY_HEARTBEAT_URL", ""),
+}
+for _name in ("NTFY_URL", "HEARTBEAT_URL"):
+    if NOTIFY[_name] and not NOTIFY[_name].startswith("https://"):
+        raise ImproperlyConfigured(f"NOTIFY_{_name} benötigt https.")
+EMAIL_HOST = env.text("SMTP_HOST", "localhost")
+EMAIL_PORT = env.integer("SMTP_PORT", 587, minimum=1, maximum=65535)
+EMAIL_HOST_USER = env.text("SMTP_USER", "")
+EMAIL_HOST_PASSWORD = env.text("SMTP_PASSWORD", "")
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env.text("SMTP_FROM", EMAIL_HOST_USER or "datenstream@localhost")
+
 # --- Cache und Jobs -------------------------------------------------------------
 CACHES = {
     "default": {
@@ -225,6 +262,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 60.0,
         "options": {"expires": 55},
     },
+    "operations-tick": {
+        "task": "apps.operations.tasks.tick",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
     "retention-tick": {
         "task": "apps.retention.tasks.tick",
         "schedule": 600.0,
@@ -236,6 +278,7 @@ CELERY_TASK_ROUTES = {
     "apps.streams.tasks.*": {"queue": "control"},
     "apps.youtube.tasks.*": {"queue": "control"},
     "apps.control.tasks.*": {"queue": "control"},
+    "apps.operations.tasks.*": {"queue": "control"},
 }
 
 # --- API ------------------------------------------------------------------------
@@ -272,6 +315,7 @@ SPECTACULAR_SETTINGS = {
         "OperationState": "apps.streams.models.StreamOperation.State",
         "RetentionRunKind": "apps.retention.models.RetentionRun.Kind",
         "RetentionRunState": "apps.retention.models.RetentionRun.State",
+        "BackupRunState": "apps.operations.models.BackupRun.State",
     },
 }
 

@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.core.fields import UtcDateTimeField
 from apps.core.serializers import DATA_MODES
+from apps.operations.models import BackupRun
 from apps.retention.models import RetentionRun
 from apps.streams import config
 from apps.streams.models import StreamingTarget, StreamOperation, StreamProfile, StreamRun
@@ -502,6 +503,48 @@ class RunnerSerializer(S.Serializer):
     metrics = S.DictField(child=S.FloatField(allow_null=True))
 
 
+class BackupRunSerializer(S.Serializer):
+    id = S.IntegerField()
+    state = S.ChoiceField(BackupRun.State.choices)
+    state_label = S.CharField(source="get_state_display")
+    requested_at = UtcDateTimeField()
+    requested_by = S.CharField(allow_null=True, source="requested_by.username", default=None)
+    finished_at = UtcDateTimeField(allow_null=True)
+    size_bytes = S.IntegerField(allow_null=True)
+    external_at = UtcDateTimeField(allow_null=True)
+    verified_at = UtcDateTimeField(allow_null=True)
+    verified_from = S.CharField(allow_blank=True)
+    error = S.CharField(allow_blank=True)
+
+
+class BackupsSerializer(S.Serializer):
+    enabled = S.BooleanField()
+    external = S.BooleanField(help_text="Kopie außerhalb des Servers eingerichtet")
+    time = S.CharField()
+    verify_days = S.IntegerField()
+    runs = BackupRunSerializer(many=True)
+
+
+class AlertSerializer(S.Serializer):
+    key = S.CharField()
+    text = S.CharField()
+    opened_at = UtcDateTimeField()
+    notified_at = UtcDateTimeField(allow_null=True)
+    delivery_error = S.CharField(allow_blank=True)
+
+
+class NotifyResultSerializer(S.Serializer):
+    at = UtcDateTimeField()
+    error = S.CharField(allow_blank=True)
+
+
+class NotificationsSerializer(S.Serializer):
+    channels = S.ListField(child=S.ChoiceField(["ntfy", "email"]))
+    heartbeat = S.BooleanField(help_text="Lebenszeichen an eine externe Überwachung")
+    last_test = NotifyResultSerializer(allow_null=True)
+    alerts = AlertSerializer(many=True)
+
+
 class SystemSerializer(S.Serializer):
     generated_at = UtcDateTimeField()
     version = S.CharField()
@@ -516,6 +559,8 @@ class SystemSerializer(S.Serializer):
     heartbeats = HeartbeatsSerializer()
     runners = RunnerSerializer(many=True)
     capacity = CapacitySerializer()
+    backups = BackupsSerializer()
+    notifications = NotificationsSerializer()
     warnings = WarningSerializer(many=True)
 
 

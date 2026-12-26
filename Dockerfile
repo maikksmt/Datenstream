@@ -1,6 +1,20 @@
 # syntax=docker/dockerfile:1
 # Ziele: backend-dev, backend (Produktion), frontend-dev, proxy (Caddy mit Frontend und Static),
-# stage (interne Videoansicht), runner (Browser und Encoder), rtmp-sink (lokales Testziel)
+# database (PostgreSQL mit PostGIS), backup (Sicherungen), stage (interne Videoansicht), runner (Browser und Encoder), rtmp-sink (lokales Testziel)
+
+# postgis/postgis gibt es nur für amd64. Dieses Image läuft nativ auf amd64 und arm64 und
+# verwendet dieselbe PostgreSQL-Hauptversion, Distribution und PostGIS-Fassung wie zuvor;
+# vorhandene Datenvolumes bleiben verwendbar.
+FROM postgres:17-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 AS database
+ARG POSTGIS_VERSION=3.7.0+dfsg-3.pgdg13+1
+# Das Archiv behält jede Fassung, damit der Build auch später dasselbe Ergebnis liefert.
+RUN sed 's|https\?://apt.postgresql.org/pub/repos/apt|http://apt-archive.postgresql.org/pub/repos/apt|; s|trixie-pgdg|trixie-pgdg-archive|' \
+        /etc/apt/sources.list.d/pgdg.list > /etc/apt/sources.list.d/pgdg-archive.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        "postgresql-17-postgis-3=$POSTGIS_VERSION" "postgresql-17-postgis-3-scripts=$POSTGIS_VERSION" \
+    && rm -rf /var/lib/apt/lists/*
+COPY infrastructure/initdb-postgis.sql /docker-entrypoint-initdb.d/10-postgis.sql
 
 FROM python:3.13.18-slim-trixie AS python-base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
@@ -30,6 +44,16 @@ RUN DJANGO_SETTINGS_MODULE=config.settings.local DJANGO_SECRET_KEY=build-only \
     python manage.py collectstatic --noinput
 USER app
 CMD ["gunicorn", "config.wsgi:application", "--config", "gunicorn.conf.py"]
+
+# Wie backend, zusätzlich mit den Werkzeugen für Archiv, externe Kopie und Restore-Probe.
+FROM backend AS backup
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates postgresql-client-17 restic \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o app -g app -m 700 /backups
+USER app
+CMD ["python", "manage.py", "run_backups"]
 
 FROM node:26.15.1-trixie-slim AS frontend-dev
 # Vite schreibt beim Start temporäre Dateien neben seine Konfiguration.

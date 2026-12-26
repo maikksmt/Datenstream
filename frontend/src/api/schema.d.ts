@@ -982,6 +982,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/control/system/backup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sicherung anfordern
+         * @description Ausgeführt wird sie vom eigenen Sicherungsdienst.
+         */
+        post: operations["control_backup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/control/system/notify-test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Testmeldung über alle eingerichteten Wege senden */
+        post: operations["control_notify_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/control/system/parallel/": {
         parameters: {
             query?: never;
@@ -1279,6 +1316,15 @@ export interface components {
             resolution: components["schemas"]["ResolutionEnum"];
             results: components["schemas"]["Bucket"][];
         };
+        Alert: {
+            key: string;
+            text: string;
+            /** Format: date-time */
+            readonly opened_at: string;
+            /** Format: date-time */
+            readonly notified_at: string | null;
+            delivery_error: string;
+        };
         Allowed: {
             configure: boolean;
             operate: boolean;
@@ -1310,6 +1356,39 @@ export interface components {
         };
         Authorization: {
             authorization_url: string;
+        };
+        BackupRun: {
+            id: number;
+            state: components["schemas"]["BackupRunState"];
+            state_label: string;
+            /** Format: date-time */
+            readonly requested_at: string;
+            requested_by?: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            size_bytes: number | null;
+            /** Format: date-time */
+            readonly external_at: string | null;
+            /** Format: date-time */
+            readonly verified_at: string | null;
+            verified_from: string;
+            error: string;
+        };
+        /**
+         * @description * `requested` - angefordert
+         *     * `running` - läuft
+         *     * `succeeded` - erfolgreich
+         *     * `failed` - fehlgeschlagen
+         * @enum {string}
+         */
+        BackupRunState: "requested" | "running" | "succeeded" | "failed";
+        Backups: {
+            enabled: boolean;
+            /** @description Kopie außerhalb des Servers eingerichtet */
+            external: boolean;
+            time: string;
+            verify_days: number;
+            runs: components["schemas"]["BackupRun"][];
         };
         BroadcastPlan: {
             channel: string | null;
@@ -1372,6 +1451,12 @@ export interface components {
             readonly to_measured_at: string;
             span_seconds: number;
         };
+        /**
+         * @description * `ntfy` - ntfy
+         *     * `email` - email
+         * @enum {string}
+         */
+        ChannelsEnum: "ntfy" | "email";
         Check: {
             key: string;
             label: string;
@@ -1898,6 +1983,18 @@ export interface components {
         NewProfileRequest: {
             name: string;
             slug: string;
+        };
+        Notifications: {
+            channels: components["schemas"]["ChannelsEnum"][];
+            /** @description Lebenszeichen an eine externe Überwachung */
+            heartbeat: boolean;
+            last_test: components["schemas"]["NotifyResult"] | null;
+            alerts: components["schemas"]["Alert"][];
+        };
+        NotifyResult: {
+            /** Format: date-time */
+            readonly at: string;
+            error: string;
         };
         Occurrence: {
             /** Format: date-time */
@@ -2591,6 +2688,8 @@ export interface components {
             heartbeats: components["schemas"]["Heartbeats"];
             runners: components["schemas"]["Runner"][];
             capacity: components["schemas"]["Capacity"];
+            backups: components["schemas"]["Backups"];
+            notifications: components["schemas"]["Notifications"];
             warnings: components["schemas"]["Warning"][];
         };
         /**
@@ -4041,6 +4140,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["System"];
+                };
+            };
+        };
+    };
+    control_backup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backups"];
+                };
+            };
+        };
+    };
+    control_notify_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
                 };
             };
         };

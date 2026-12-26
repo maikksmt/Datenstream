@@ -28,7 +28,12 @@ services:
       file: compose.yaml
       service: migrate
     image: datenstream-backend:dev
-    environment: *demo-env
+    environment:
+      <<: *demo-env
+      # Verbindet das Konto des Simulators und speichert dessen Token verschlüsselt.
+      CREDENTIALS_KEYS: ${CREDENTIALS_KEYS:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
     volumes: ["./backend:/app"]
     command: ["sh", "-c", "python manage.py load_demo_data && python manage.py configure_demo_streams"]
     depends_on:

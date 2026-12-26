@@ -105,7 +105,7 @@ export function ProfileCard({ profile, reload }: { profile: ProfileSummary; relo
           ['Datenquelle', profile.source ?? 'keine'],
           [
             'Letzter Abruf',
-            profile.data.last_import_at ? ago(profile.data.last_import_at) : 'keiner',
+            profile.data.last_import_at ? at(profile.data.last_import_at) : 'keiner',
           ],
           ['YouTube-Kanal', profile.target?.name ?? 'keiner'],
           ['Gewünscht', profile.desired_state === 'running' ? 'läuft' : 'aus'],

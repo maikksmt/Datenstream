@@ -18,6 +18,7 @@ x-backend: &backend
   tmpfs: [/tmp]
   cap_drop: [ALL]
   environment: &environment
+    BACKUP_ENABLED: "true"
     DJANGO_SETTINGS_MODULE: config.settings.production
     # localhost wird nur für den internen Healthcheck benötigt.
     DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?bitte PUBLIC_HOST setzen},localhost
@@ -36,10 +37,42 @@ services:
   migrate:
     <<: *backend
     restart: "no"
-  web: *backend
+  web:
+    <<: *backend
+    networks: [front]
   worker: *backend
   control-worker: *backend
   beat: *backend
+  # Eigener Dienst: Nur er kennt den Zugang zum externen Sicherungsziel.
+  backup:
+    <<: *backend
+    extends:
+      file: compose.yaml
+      service: migrate
+    build:
+      context: .
+      target: backup
+    image: datenstream-backup:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+    command: ["python", "manage.py", "run_backups"]
+    environment:
+      <<: *environment
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-}
+      RESTIC_CACHE_DIR: /backups/.cache
+    volumes: [backups:/backups]
+    stop_grace_period: 60s
+    healthcheck:
+      # Eine große Sicherung darf dauern; Ausbleiben meldet zusätzlich die Störungsübersicht.
+      test: ["CMD-SHELL", 'test "$$(find /tmp/backup-alive -mmin -300 2>/dev/null)"']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
   stage:
     <<: *service
     build:
@@ -76,7 +109,8 @@ services:
       - "${HTTPS_PORT:-443}:443"
       - "${HTTPS_PORT:-443}:443/udp"
     volumes: [caddy-data:/data, caddy-config:/config]
-    networks: [data, egress]
+    # Ohne Verbindung zu Datenbank und Redis.
+    networks: [front, egress]
     depends_on:
       web: {condition: service_healthy}
     healthcheck:
@@ -89,3 +123,9 @@ volumes:
   # Zertifikate und ACME-Konto: nicht löschen.
   caddy-data:
   caddy-config:
+  # Jüngste Archive. Kein Ersatz für die Kopie außerhalb des Servers.
+  backups:
+
+networks:
+  front:
+    internal: true
