@@ -8,8 +8,27 @@ const DASHBOARDS: Record<string, React.ComponentType<{ stream: boolean }>> = {
   '/dashboards/pegel/': lazy(() => import('./dashboards/hydrology/PegelDashboard')),
 }
 
+const ControlCenter = lazy(() => import('./control/ControlCenter'))
+const StagePage = lazy(() => import('./stage/StagePage'))
+const STAGE = /^\/stage\/(run|preview)\/([0-9a-f-]{36})\/$/
+
 export function App() {
   const path = window.location.pathname.replace(/\/*$/, '/')
+  const stage = STAGE.exec(path)
+  if (stage?.[1] && stage[2]) {
+    return (
+      <Suspense fallback={null}>
+        <StagePage preview={stage[1] === 'preview'} id={stage[2]} />
+      </Suspense>
+    )
+  }
+  if (path.startsWith('/control/')) {
+    return (
+      <Suspense fallback={<p className="home">Control Center wird geladen.</p>}>
+        <ControlCenter />
+      </Suspense>
+    )
+  }
   const Dashboard = DASHBOARDS[path]
   if (Dashboard) {
     const stream = new URLSearchParams(window.location.search).get('mode') === 'stream'
@@ -48,6 +67,9 @@ function Home() {
   return (
     <main className="home">
       <h1>Datenstream</h1>
+      <p>
+        <a href="/control/">Control Center (Anmeldung erforderlich)</a>
+      </p>
       {catalog?.data_mode === 'demo' && (
         <p className="demo-badge">DEMO: fiktive Daten, keine Messwerte</p>
       )}

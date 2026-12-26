@@ -12,6 +12,7 @@ import {
   formatNumber,
   formatReference,
   toNumber,
+  zoneNote,
 } from '../../lib/format'
 import { REFERENCE_LABELS, TIDAL_LABELS, freshnessAt, qualityNote } from '../../lib/states'
 
@@ -93,7 +94,7 @@ export function FocusPanel(props: Props) {
         )}
       </div>
       <p className="note chart-caption">
-        Letzte 24 h in {level.unit}, deutsche Zeit. Unterbrechungen sind Messlücken.
+        Letzte 24 h in {level.unit}, {zoneNote()}. Unterbrechungen sind Messlücken.
         {failed && page && ' Verlauf derzeit nicht aktualisierbar.'}
       </p>
       {showTable && page && range && (

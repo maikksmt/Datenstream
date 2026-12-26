@@ -14,7 +14,23 @@ services:
     <<: *dev
     ports: ["127.0.0.1:${LOCAL_API_PORT:-8000}:8000"]
   worker: *dev
+  control-worker: *dev
   beat: *dev
+  stage:
+    build:
+      context: .
+      target: stage
+    image: datenstream-stage:dev
+  rtmp-sink:
+    build:
+      context: .
+      target: rtmp-sink
+    image: datenstream-rtmp-sink:dev
+  runner:
+    build:
+      context: .
+      target: runner
+    image: datenstream-runner:dev
   frontend:
     build:
       context: .

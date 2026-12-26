@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Ziele: backend-dev, backend (Produktion), frontend-dev, proxy (Caddy mit Frontend und Static)
+# Ziele: backend-dev, backend (Produktion), frontend-dev, proxy (Caddy mit Frontend und Static),
+# stage (interne Videoansicht), runner (Browser und Encoder), rtmp-sink (lokales Testziel)
 
 FROM python:3.13.18-slim-trixie AS python-base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
@@ -42,6 +43,37 @@ CMD ["npm", "run", "dev"]
 
 FROM frontend-dev AS frontend-build
 RUN npm run build
+
+# Nur im internen Netz: Videoansicht für den Runner, ohne Zugriff auf Steuerung oder Admin.
+FROM caddy:2.11.9-alpine AS stage
+COPY infrastructure/Caddyfile.stage /etc/caddy/Caddyfile
+COPY --from=frontend-build /app/dist /srv/frontend
+
+# Browser, virtueller Bildschirm und Encoder; der Runner selbst nutzt nur die Standardbibliothek.
+FROM python:3.13.18-slim-trixie AS runner
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LANG=C.UTF-8
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates chromium ffmpeg fonts-dejavu-core fonts-liberation2 xvfb \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 10001 --create-home app \
+    && install -d -o app -g app /recordings
+WORKDIR /app
+# Kein Übersetzungs-, Anmelde- oder Hinweisfenster darf im Videobild erscheinen.
+COPY infrastructure/chromium-policy.json /etc/chromium/policies/managed/datenstream.json
+COPY runner/datenstream_runner ./datenstream_runner
+USER app
+CMD ["python", "-m", "datenstream_runner"]
+
+# Empfängt und speichert lokale Tests. Kein Ziel außerhalb des eigenen Rechners.
+FROM bluenviron/mediamtx:1.23.0@sha256:f4834aaaae8fc4ddd120c19e2355d970a3d261202a9050c4fa69e56c55ef8b4a AS mediamtx
+FROM caddy:2.11.9-alpine AS rtmp-sink
+RUN adduser -D -H -u 10001 app && install -d -o app -g app /recordings
+COPY --from=mediamtx /mediamtx /usr/local/bin/mediamtx
+COPY infrastructure/mediamtx.yml /etc/mediamtx.yml
+USER app
+ENTRYPOINT []
+CMD ["mediamtx", "/etc/mediamtx.yml"]
 
 FROM caddy:2.11.9-alpine AS proxy
 COPY infrastructure/Caddyfile /etc/caddy/Caddyfile

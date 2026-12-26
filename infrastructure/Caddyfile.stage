@@ -1,0 +1,30 @@
+# Interne Videoansicht für den Runner. Kein TLS, kein Port auf dem Host.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	# Lesende Anzeigedaten einer laufenden Sitzung und die Verläufe der Fokusstationen.
+	@reads {
+		method GET
+		path /stage-api/* /api/v1/*
+	}
+	handle @reads {
+		uri replace /stage-api/ /internal/stage/ 1
+		reverse_proxy web:8000 {
+			header_up Host localhost
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
+	@interfaces path /stage-api/* /api/* /internal/* /admin* /health/*
+	respond @interfaces 404
+
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}

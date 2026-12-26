@@ -1,0 +1,27 @@
+# Lokales Testziel: nimmt RTMP an und speichert, was tatsächlich ankommt.
+logLevel: warn
+rtsp: false
+webrtc: false
+srt: false
+hls: false
+rtmp: true
+rtmpAddress: :1935
+api: true
+apiAddress: :9997
+# Nur im internen Compose-Netz erreichbar; kein Port auf dem Host.
+authInternalUsers:
+  - user: any
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+pathDefaults:
+  overridePublisher: false
+  record: true
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordSegmentDuration: 1h
+  # Löschen übernimmt der Runner nach der eingestellten Frist.
+  recordDeleteAfter: 0s
+paths:
+  "~^live/[A-Za-z0-9_-]{8,128}$":

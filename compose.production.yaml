@@ -26,6 +26,9 @@ x-backend: &backend
     SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-false}
     GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
     GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    # Nur der echte Anbieter; der Testprovider wird beim Start abgelehnt.
+    YOUTUBE_PROVIDER: google
+    CONTROL_BASE_URL: https://${PUBLIC_HOST:?bitte PUBLIC_HOST setzen}
 
 services:
   db: *service
@@ -35,7 +38,30 @@ services:
     restart: "no"
   web: *backend
   worker: *backend
+  control-worker: *backend
   beat: *backend
+  stage:
+    <<: *service
+    build:
+      context: .
+      target: stage
+    image: datenstream-stage:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+  rtmp-sink:
+    <<: *service
+    build:
+      context: .
+      target: rtmp-sink
+    image: datenstream-rtmp-sink:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
+  runner:
+    <<: *service
+    build:
+      context: .
+      target: runner
+    image: datenstream-runner:${RELEASE:?bitte RELEASE auf Commit oder Tag setzen}
   proxy:
     <<: *service
     build:

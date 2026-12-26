@@ -1,12 +1,14 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { PUBLIC_SOURCE, type SnapshotSource } from '../../api/client'
 import type { Snapshot } from '../../api/types'
 import { useRotation, useSelection } from '../../hooks/useFocus'
 import { useNow } from '../../hooks/useNow'
 import { usePolling } from '../../hooks/usePolling'
 import { StreamStage } from '../../layouts/StreamStage'
 import { formatLevel, formatMeasuredAt, formatTime } from '../../lib/format'
-import { GERMANY, GermanyMap, type Hover } from '../../maps/GermanyMap'
+import { type Bounds, GERMANY, GermanyMap, type Hover } from '../../maps/GermanyMap'
 import { useRegions } from '../../maps/regions'
+import type { Health } from '../../stage/types'
 import { Controls } from './Controls'
 import { FocusPanel } from './FocusPanel'
 import { Footer } from './Footer'
@@ -14,6 +16,39 @@ import { Header, OFFLINE_AFTER, noticeFor } from './Header'
 import { Kpis } from './Kpis'
 import { Legend } from './Legend'
 import { Rankings } from './Rankings'
+
+export interface BoardOptions {
+  source: SnapshotSource
+  /** Ändert sich mit den Moduleinstellungen und löst einen neuen Abruf aus. */
+  revision: string
+  title: string
+  subtitle: string
+  note: string
+  bounds: Bounds
+  mapRight: boolean
+  kpis: boolean
+  rankings: boolean
+  tidalRanking: boolean
+  focus: boolean
+  legend: boolean
+  paused: boolean
+}
+
+const PUBLIC: BoardOptions = {
+  source: PUBLIC_SOURCE,
+  revision: '',
+  title: 'Pegelmonitor',
+  subtitle: 'Wasserstände an Bundeswasserstraßen',
+  note: '',
+  bounds: GERMANY,
+  mapRight: false,
+  kpis: true,
+  rankings: true,
+  tidalRanking: false,
+  focus: true,
+  legend: true,
+  paused: false,
+}
 
 export default function PegelDashboard({ stream }: { stream: boolean }) {
   if (!stream) return <Board stream={false} pixelRatio={window.devicePixelRatio} />
@@ -26,8 +61,15 @@ export default function PegelDashboard({ stream }: { stream: boolean }) {
 
 const NO_ENTRIES: Snapshot['dashboard']['focus'] = []
 
-function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) {
-  const { snapshot, clock, failures, receivedAt } = usePolling()
+interface BoardProps {
+  stream: boolean
+  pixelRatio: number
+  options?: BoardOptions
+  onHealth?: (health: Health) => void
+}
+
+export function Board({ stream, pixelRatio, options = PUBLIC, onHealth }: BoardProps) {
+  const { snapshot, clock, failures, receivedAt } = usePolling(options.source, options.revision)
   const now = useNow(clock)
   const minute = Math.floor(now / 60_000) * 60_000
   const dashboard = snapshot?.dashboard ?? null
@@ -42,12 +84,12 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
   const [region, setRegion] = useState('')
   const [hover, setHover] = useState<Hover | null>(null)
   const regions = useRegions(!stream)
-  const bounds = regions.find((item) => item.name === region)?.bounds ?? GERMANY
+  const bounds = regions.find((item) => item.name === region)?.bounds ?? options.bounds
 
   const rotating = useRotation(
     dashboard?.focus ?? NO_ENTRIES,
     dashboard?.focus_seconds ?? 30,
-    paused || selectedId !== null,
+    paused || options.paused || selectedId !== null,
   )
   const selection = useSelection(selectedId, dashboard?.snapshot_id)
   const entry = selection ? selection.entry : rotating
@@ -60,12 +102,31 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
   }, [])
   const hovered = hover && snapshot?.map.features.find((feature) => feature.id === hover.id)
 
+  const health = !snapshot ? 'loading' : failures >= OFFLINE_AFTER ? 'stale' : 'ready'
+  useEffect(() => {
+    onHealth?.(health)
+  }, [health, onHealth])
+  const side = options.kpis || options.rankings || options.focus
+
   return (
     <div
-      className={`board ${stream ? 'stream' : 'operate'}`}
+      className={[
+        'board',
+        stream ? 'stream' : 'operate',
+        options.mapRight && 'map-right',
+        !side && 'map-only',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       data-state={dashboard?.system_state ?? 'loading'}
     >
-      <Header now={now} demo={dashboard?.data_mode === 'demo'} notice={notice} />
+      <Header
+        title={options.title}
+        subtitle={options.subtitle}
+        now={now}
+        demo={dashboard?.data_mode === 'demo'}
+        notice={notice}
+      />
       {notice.text && <p className={`banner ${notice.tone}`}>{notice.text}</p>}
       {!stream && snapshot && (
         <Controls
@@ -88,7 +149,7 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
               focus={position}
               bounds={bounds}
               interactive={!stream}
-              paddingLeft={stream ? 350 : 24}
+              paddingLeft={stream && options.legend ? 350 : 24}
               pixelRatio={pixelRatio}
               onSelect={select}
               onHover={setHover}
@@ -105,19 +166,23 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
               </div>
             )}
           </div>
-          {dashboard && dashboard.counts.total > 0 && <Legend dashboard={dashboard} asOf={asOf} />}
+          {options.legend && dashboard && dashboard.counts.total > 0 && (
+            <Legend dashboard={dashboard} asOf={asOf} />
+          )}
         </section>
         <div className="side">
           {dashboard && dashboard.counts.total > 0 ? (
             <>
-              <Kpis dashboard={dashboard} asOf={asOf} />
-              <Rankings
-                dashboard={dashboard}
-                showTidal={!stream}
-                asOf={asOf}
-                {...(!stream && { onSelect: select })}
-              />
-              {entry ? (
+              {options.kpis && <Kpis dashboard={dashboard} asOf={asOf} />}
+              {options.rankings && (
+                <Rankings
+                  dashboard={dashboard}
+                  showTidal={!stream || options.tidalRanking}
+                  asOf={asOf}
+                  {...(!stream && { onSelect: select })}
+                />
+              )}
+              {options.focus && entry && (
                 <FocusPanel
                   key={entry.station.id}
                   entry={entry}
@@ -128,7 +193,8 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
                   pixelRatio={pixelRatio}
                   showTable={!stream}
                 />
-              ) : (
+              )}
+              {options.focus && !entry && (
                 <section className="panel focus">
                   <p className="empty">
                     {selection && !selection.failed
@@ -148,7 +214,7 @@ function Board({ stream, pixelRatio }: { stream: boolean; pixelRatio: number }) 
           )}
         </div>
       </main>
-      <Footer dashboard={dashboard} now={now} />
+      <Footer dashboard={dashboard} now={now} note={options.note} />
     </div>
   )
 }

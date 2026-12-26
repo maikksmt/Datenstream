@@ -1,5 +1,5 @@
 import type { MeasurementPage, Reference } from '../api/types'
-import { berlinHour, toNumber } from '../lib/format'
+import { localHour, toNumber } from '../lib/format'
 
 export type Point = [number, number | null]
 const HOUR = 3_600_000
@@ -24,7 +24,7 @@ export function toPoints(page: MeasurementPage): Point[] {
 export function hourTicks(start: number, end: number, step = 4): number[] {
   const ticks: number[] = []
   for (let at = Math.ceil(start / HOUR) * HOUR; at <= end; at += HOUR) {
-    if (berlinHour(at) % step === 0) ticks.push(at)
+    if (localHour(at) % step === 0) ticks.push(at)
   }
   return ticks
 }

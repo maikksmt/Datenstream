@@ -34,6 +34,14 @@ x-backend-env: &backend-env
   FRESHNESS_MINUTES_FALLBACK: ${FRESHNESS_MINUTES_FALLBACK:-60}
   API_THROTTLE_RATE: ${API_THROTTLE_RATE:-240/min}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  # Control Center und Streaming. Ohne Token meldet sich kein Runner an.
+  RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+  CREDENTIALS_KEYS: ${CREDENTIALS_KEYS:-}
+  CONTROL_BASE_URL: ${CONTROL_BASE_URL:-http://localhost:8080}
+  YOUTUBE_PROVIDER: ${YOUTUBE_PROVIDER:-google}
+  YOUTUBE_DAILY_QUOTA: ${YOUTUBE_DAILY_QUOTA:-10000}
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
 
 x-backend: &backend
   environment: *backend-env
@@ -86,6 +94,7 @@ services:
 
   web:
     <<: *backend
+    networks: [data, egress, control]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -102,25 +111,92 @@ services:
 
   worker:
     <<: *backend
-    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=3"]
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=3", "--queues=celery"]
     healthcheck: *alive
-    depends_on:
+    depends_on: &backend-ready
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+
+  # Zeitpläne, YouTube-Abgleich und Kennzahlen warten nie hinter langen Importen.
+  control-worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1", "--queues=control"]
+    healthcheck: *alive
+    depends_on: *backend-ready
 
   # Genau eine Instanz betreiben, niemals skalieren.
   beat:
     <<: *backend
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     healthcheck: *alive
+    depends_on: *backend-ready
+
+  # Videoansicht für den Runner: gebautes Frontend und nur lesende Anzeigedaten.
+  stage:
+    networks: [control]
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
+      web: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Lokales Testziel. Nimmt nur Verbindungen aus dem internen Netz an.
+  rtmp-sink:
+    networks: [sink]
+    volumes: [recordings:/recordings]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Browser und Encoder. Kein Zugang zu Datenbank, Redis oder Docker; keine offenen Ports.
+  runner:
+    init: true
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      RUNNER_CAPACITY: ${RUNNER_CAPACITY:-2}
+      RECORDINGS_MAX_GB: ${RECORDINGS_MAX_GB:-10}
+      TZ: ${APP_TIME_ZONE:-Europe/Berlin}
+    # runner-egress führt nur ins Internet, zum RTMPS-Ingest von YouTube.
+    networks: [control, sink, runner-egress]
+    volumes: [recordings:/recordings]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=1g"]
+    shm_size: 1gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: ${RUNNER_CPUS:-4}
+    mem_limit: ${RUNNER_MEMORY:-4g}
+    pids_limit: 1500
+    stop_grace_period: 40s
+    depends_on:
+      web: {condition: service_healthy}
+      stage: {condition: service_healthy}
+      rtmp-sink: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", 'test "$$(find /tmp/runner/alive -mmin -1 2>/dev/null)"']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
 
 volumes:
   db-data:
+  # Aufnahmen lokaler Tests; entbehrlich, Frist siehe Aufbewahrung im Control Center.
+  recordings:
 
 networks:
   data:
     internal: true
+  control:
+    internal: true
+  sink:
+    internal: true
   egress:
+  runner-egress:

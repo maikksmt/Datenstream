@@ -457,6 +457,61 @@ h1 {
   gap: 16px;
 }
 
+.stream.map-right .content {
+  grid-template-columns: 1fr 1040px;
+}
+
+.stream.map-right .map {
+  order: 1;
+}
+
+.stream.map-only .content {
+  grid-template-columns: 1fr;
+}
+
+.map-only .side {
+  display: none;
+}
+
+.maintenance {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--bg);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  text-align: center;
+  padding: 120px;
+}
+
+.maintenance h1 {
+  font-size: 72px;
+}
+
+.maintenance p {
+  font-size: 34px;
+  max-width: 40em;
+}
+
+.maintenance .clock {
+  text-align: center;
+}
+
+.preview-badge {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: #08111a;
+  font-weight: 700;
+  padding: 2px 16px;
+  border-radius: 0 0 8px 8px;
+}
+
 .stream .side {
   min-height: 0;
   gap: 14px;

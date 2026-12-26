@@ -1,45 +1,43 @@
 import type { Change, Level, Reference } from '../api/types'
 
-const ZONE = 'Europe/Berlin'
-const time = new Intl.DateTimeFormat('de-DE', {
-  timeZone: ZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const clock = new Intl.DateTimeFormat('de-DE', {
-  timeZone: ZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-})
-const day = new Intl.DateTimeFormat('de-DE', {
-  timeZone: ZONE,
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-const dateTime = new Intl.DateTimeFormat('de-DE', {
-  timeZone: ZONE,
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE })
+export type Zone = 'Europe/Berlin' | 'UTC'
+
+function formatters(timeZone: Zone) {
+  const german = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('de-DE', { timeZone, ...options })
+  const time = { hour: '2-digit', minute: '2-digit' } as const
+  return {
+    time: german(time),
+    clock: german({ ...time, second: '2-digit' }),
+    day: german({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    dateTime: german({ day: '2-digit', month: '2-digit', ...time }),
+    isoDay: new Intl.DateTimeFormat('en-CA', { timeZone }),
+  }
+}
+
+let zone: Zone = 'Europe/Berlin'
+let active = formatters(zone)
 const integer = new Intl.NumberFormat('de-DE')
 
-export const formatTime = (value: number | string) => time.format(new Date(value))
-export const formatClock = (value: number) => clock.format(new Date(value))
-export const formatDay = (value: number) => day.format(new Date(value))
-export const formatDateTime = (value: number | string) => dateTime.format(new Date(value))
+/** Eine Seite zeigt genau eine Zeitzone; nur die Videoansicht kann sie umstellen. */
+export function setZone(next: Zone) {
+  if (next === zone) return
+  zone = next
+  active = formatters(next)
+}
+
+export const zoneNote = () => (zone === 'UTC' ? 'UTC' : 'deutsche Zeit')
+export const formatTime = (value: number | string) => active.time.format(new Date(value))
+export const formatClock = (value: number) => active.clock.format(new Date(value))
+export const formatDay = (value: number) => active.day.format(new Date(value))
+export const formatDateTime = (value: number | string) => active.dateTime.format(new Date(value))
 export const formatCount = (value: number) => integer.format(value)
-export const berlinHour = (value: number) => Number(time.format(new Date(value)).slice(0, 2))
+export const localHour = (value: number) => Number(formatTime(value).slice(0, 2))
 
 /** „12:00 Uhr“ für heutige, sonst mit Datum, damit alte Werte nicht aktuell wirken. */
 export function formatMeasuredAt(value: string, now: number): string {
-  const sameDay = isoDay.format(new Date(value)) === isoDay.format(new Date(now))
-  return `${sameDay ? formatTime(value) : formatDateTime(value)} Uhr`
+  const sameDay = active.isoDay.format(new Date(value)) === active.isoDay.format(new Date(now))
+  return `${sameDay ? formatTime(value) : formatDateTime(value)} ${zone === 'UTC' ? 'UTC' : 'Uhr'}`
 }
 
 export function formatAge(milliseconds: number): string {
