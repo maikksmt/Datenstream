@@ -22,8 +22,10 @@ export NEEDRESTART_SUSPEND=1
 
 say() { printf '== %s\n' "$1"; }
 fail() { printf 'Abbruch: %s\n' "$1" >&2; exit 1; }
+# Mit leerer Umgebung: Pfade des aufrufenden Kontos gelten hier nicht.
 as_account() {
-    runuser -u "$account" -- env -C "/home/$account" HOME="/home/$account" \
+    runuser -u "$account" -- env -i -C "/home/$account" HOME="/home/$account" USER="$account" \
+        PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
         XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
 }
 
