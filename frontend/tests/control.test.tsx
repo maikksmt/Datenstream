@@ -83,6 +83,13 @@ function openYouTube(permissions: string[]) {
   render(<ControlCenter />)
 }
 
+/** Der Knopf im Rückfragedialog trägt dieselbe Aufschrift und steht dahinter. */
+const lastButton = () => {
+  const button = screen.getAllByRole('button', { name: 'Sendesperre aufheben' }).at(-1)
+  if (!button) throw new Error('Knopf fehlt')
+  return button
+}
+
 test('eine geschützte Aktion fragt das Passwort ab und läuft danach genau einmal', async () => {
   openYouTube(['youtube.manage_youtube'])
   let confirmed = false
@@ -95,7 +102,7 @@ test('eine geschützte Aktion fragt das Passwort ab und läuft danach genau einm
     return [200, session(['youtube.manage_youtube'])]
   }
   fireEvent.click(await screen.findByRole('button', { name: 'Sendesperre aufheben' }))
-  fireEvent.click(screen.getAllByRole('button', { name: 'Sendesperre aufheben' })[1]!)
+  fireEvent.click(lastButton())
   fireEvent.change(await screen.findByLabelText('Passwort'), { target: { value: 'geheim' } })
   fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
   await screen.findByText(/Es wurde nichts gestartet/)
@@ -108,7 +115,7 @@ test('Abbrechen der Passwortabfrage führt nichts aus', async () => {
   openYouTube(['youtube.manage_youtube'])
   answers['POST youtube/connections/1/writes/'] = [403, { code: 'confirmation_required' }]
   fireEvent.click(await screen.findByRole('button', { name: 'Sendesperre aufheben' }))
-  fireEvent.click(screen.getAllByRole('button', { name: 'Sendesperre aufheben' })[1]!)
+  fireEvent.click(lastButton())
   await screen.findByLabelText('Passwort')
   fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
   await waitFor(() => {
