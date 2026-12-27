@@ -78,7 +78,9 @@ parallelen Stream erst freigeben, wenn dafür mindestens ein Kern und 1 GB frei 
    `https://DOMAIN/api/control/youtube/callback/`.
 5. `GOOGLE_OAUTH_CLIENT_ID` und `GOOGLE_OAUTH_CLIENT_SECRET` nur auf dem Server in `.env`
    eintragen und die Dienste neu starten.
-6. Im Control Center als Administrator „Kanal verbinden“, danach „Freischaltung prüfen“.
+6. Im Control Center als Administrator „Kanal verbinden“, danach „Freischaltung prüfen“. Meldet
+   YouTube dabei keine Abweisung, ist das noch kein Beweis: Endgültig zeigt es erst das Anlegen
+   einer Sendung. Den Stand nennt [youtube.com/features](https://www.youtube.com/features).
 
 Die Seite „YouTube“ zeigt jeden dieser Schritte mit seinem tatsächlichen Stand.
 
