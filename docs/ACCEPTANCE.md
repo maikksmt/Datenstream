@@ -1,6 +1,6 @@
 # Abnahmebericht
 
-Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
+Stand 2026-12-27. Vier Stufen, die nicht gleichbedeutend sind:
 
 - **implementiert**: Code und automatische Tests vorhanden
 - **lokal**: am laufenden Stack in einem Linux-Container (x86-64, 4 Kerne) und in CI
@@ -8,8 +8,8 @@ Stand 2026-12-26. Vier Stufen, die nicht gleichbedeutend sind:
 - **Oracle**: auf der vorhandenen Instanz geprüft
 - **offen**: was noch fehlt
 
-**Datenstream läuft seit 2026-12-26 auf der Oracle-Instanz. Es gab noch keine Übertragung zu
-YouTube; der erste private Versuch wurde abgelehnt.**
+**Datenstream läuft seit 2026-12-26 auf der Oracle-Instanz. Eine private
+Testsendung zu YouTube ist am 2026-12-27 gelungen. Öffentlich gesendet wurde noch nicht.**
 
 | Punkt | implementiert | lokal | Oracle | offen |
 | --- | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ YouTube; der erste private Versuch wurde abgelehnt.**
 | Aktuelle echte Daten | ja | ja, beim MVP: 788 Stationen, 739 aktuelle Werte | ja: 693 Stationen, Historie für alle 739 Reihen geladen | – |
 | Sichtbares, lesbares Videobild | ja | ja: zwei Streams 1080p30 gleichzeitig, Aufnahmen geprüft | ja: lokaler Test, Standbild geprüft | Bildqualität mit ultrafast |
 | Start, Stop, Neustart, Anhalten | ja | ja, Browsertest | Start und Stop | Neustart und Anhalten auf dem Server |
-| YouTube: verbinden, senden, live schalten, beenden | ja | ja, nur gegen den eigenen Simulator | Kanal verbunden, Senden von YouTube abgelehnt | Freischaltung des Kanals, Testsendung |
+| YouTube: verbinden, senden, live schalten, beenden | ja | ja, nur gegen den eigenen Simulator | ja: verbinden, private Sendung anlegen, senden, beenden | Zeitpläne und Ersatzsendung am echten YouTube, öffentlicher Start |
 | Wiederanlauf nach Encoder- und Browserabsturz | ja | ja: 5 bis 10 s | nein | – |
 | Wiederverbindung nach Verbindungsabbruch | ja | ja: 15 s, nachdem das Testziel wieder da war | nein | echter RTMPS-Eingang |
 | Ausfall des Runners im Dauerbetrieb | ja | ja: Fortsetzung nach 10 s | nein | – |
@@ -84,6 +84,41 @@ senden (`livePermissionBlocked`). Es wurde nichts angelegt oder übertragen, die
 danach wieder aktiv. „Freischaltung prüfen“ hatte vorher keine Abweisung gemeldet; dieser lesende
 Aufruf beweist die Freischaltung also nicht.
 
+### Private Testsendung, 2026-12-27
+
+Mit Freigabe des Inhabers genau eine private Sendung in 1080p30, 8.000 kbit/s, ultrafast, vom
+Anlegen bis zum Ende rund 12 Minuten:
+
+| Phase | Bilder/s Median / Minimum | CPU | Empfang laut YouTube |
+| --- | --- | --- | --- |
+| Vorschau, 1 min | 30 / 29,5 | 91 % | gut |
+| Live, 7 min | 30 / 26,2 | 89 % | gut |
+| nach Neustart des Encoders, 3 min | 30 / 29,3 | 89 % | gut |
+
+- Insgesamt 12 Bilder verworfen. Nach dem beabsichtigten Neustart des Encoders lief dieselbe
+  Sendung nach etwa 12 Sekunden weiter.
+- YouTube bestätigte das Ende (`complete`). Danach waren Sendesperre und Profil wie vorher.
+- YouTube zeigte zeitweise den Hinweis „Check audio settings“ (Stufe `info`). Die Tonspur ist
+  bewusst still; ob das die Ursache ist, wurde nicht untersucht.
+- Die Bildqualität auf YouTube beurteilt der Inhaber; sein Eindruck steht noch aus.
+
+### Zwei Streams zugleich, 2026-12-27
+
+Zehn Minuten, zweimal 720p30 mit 4.000 kbit/s und ultrafast, nur auf dem Server:
+
+| Messung | Stream 1 | Stream 2 |
+| --- | --- | --- |
+| Bilder/s Median / Minimum | 30 / 28,1 | 30 / 28,6 |
+| Verworfene Bilder | 3 | 26 |
+| CPU | 41 % | 41 % |
+| Arbeitsspeicher | 0,63 GB | 0,62 GB |
+
+Alle Dienste von Datenstream zusammen brauchten im Mittel 1,14 von 1,5 erlaubten Kernen. Die
+anderen Anwendungen antworteten in beiden Tests ohne Fehler. Ein dritter Stream in 720p30 würde
+rechnerisch die Obergrenze erreichen. Zwei gleichzeitige Sendungen zu YouTube und Dauerbetrieb
+sind nicht geprüft. Für zwei Streams muss `RUNNER_CAPACITY=2` in der `.env` stehen; auf dem
+Server gilt weiterhin 1.
+
 ## Ausgeführte Störungstests, 2026-12-26
 
 Demo-Stack mit zwei lokalen Streams 1080p30:
@@ -107,7 +142,8 @@ des Runners ist nicht der des Zielservers; dort wird neu gemessen.
 ## Abweichungen vom Auftrag
 
 - 1080p30 läuft auf dem Server nur mit der Voreinstellung ultrafast durchgehend stabil.
-- Der Aufnahmetest nutzt RTMP zu einem lokalen Ziel, nicht RTMPS zu YouTube.
+- Der Aufnahmetest nutzt RTMP zu einem lokalen Ziel, nicht RTMPS zu YouTube. RTMPS ist durch die
+  private Testsendung belegt.
 - Always-Free-Kontingente der eigenen Tenancy sind ohne Zugang nicht überprüft.
 
 ## Einmalige Schritte des Inhabers
@@ -115,9 +151,8 @@ des Runners ist nicht der des Zielservers; dort wird neu gemessen.
 1. Einrichtung nach [DEPLOYMENT_SHARED.md](DEPLOYMENT_SHARED.md) mit sudo ausführen.
 2. Domain oder Subdomain auf die Instanz zeigen lassen. Die Ports 80 und 443 sind schon offen.
 3. Google-Projekt und OAuth-Client anlegen, siehe [STREAMING.md](STREAMING.md).
-4. Freischaltung für Livestreams abwarten.
+4. Freischaltung für Livestreams abwarten (erledigt).
 5. Externes Sicherungsziel und Benachrichtigung wählen, siehe [OPERATIONS.md](OPERATIONS.md).
 6. Für automatisches Deployment die GitHub-Umgebung `production` einrichten, siehe
    [DEPLOYMENT_UBUNTU.md](DEPLOYMENT_UBUNTU.md).
-7. Den ersten privaten oder nicht gelisteten Test freigeben; den ersten öffentlichen Start
-   gesondert.
+7. Den ersten öffentlichen Start freigeben. Der private Test ist erledigt.

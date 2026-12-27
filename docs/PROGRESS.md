@@ -6,18 +6,20 @@
   [04](../prompts/04-control-center.md), [05](../prompts/05-oracle-betrieb.md).
 - Datenstream läuft auf der Oracle-Instanz neben fremden Anwendungen: eigenes Konto, eigene
   Webseite mit Zertifikat und Passwort, Sicherung mit Restore-Probe, lokaler Teststream.
-- **Nicht geschehen:** Übertragung zu YouTube (auch privat), Sicherung außerhalb des Servers,
-  Neustart des Rechners, 24-Stunden-Lauf. Nachweise je Punkt: [ACCEPTANCE.md](ACCEPTANCE.md).
+- Private Testsendung zu YouTube in 1080p30 am 2026-12-27 gelungen, danach Sendesperre an. Zwei
+  lokale Streams in 720p30 liefen zehn Minuten gleichzeitig stabil.
+- **Nicht geschehen:** öffentliche Sendung, Sicherung außerhalb des Servers, Neustart des
+  Rechners, 24-Stunden-Lauf. Nachweise je Punkt: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Nächster konkreter Schritt (M13)
 
-1. Private Testsendung wiederholen, sobald YouTube den Kanal für Livestreams freigeschaltet hat
-   und der Inhaber zugestimmt hat: 1080p30 mit ultrafast, etwa 15 Minuten, danach Sendesperre an.
+1. Eindruck des Inhabers zur Bildqualität einholen, danach Profil festlegen: ein Stream in
+   1080p30 oder zwei in 720p30, jeweils ultrafast.
 2. Vom Inhaber benötigt: Speicherziel für Sicherungen, Meldekanal, GitHub-Umgebung `production`
    mit eigenem, auf das Deployment beschränktem Schlüssel.
 3. Neustart des Rechners nur zu einem vom Inhaber genannten Zeitpunkt prüfen; er betrifft auch
    die anderen Anwendungen.
-4. Nach der gelungenen Testsendung: `scripts/soak_test.py start --hours 24`.
+4. Nach Freigabe: `scripts/soak_test.py start --hours 24`.
 
 ## Meilensteine
 
@@ -34,9 +36,9 @@
 | M8 | Lizenz, Abhängigkeiten, Profile und versionierte Konfiguration | Tests | – |
 | M9 | Control Center mit drei Rollen, Desktop und iPhone | Browsertests, Screenshots gesichtet | echtes iPhone |
 | M10 | Runner, Encoder, Testziel, parallele Streams | Aufnahmen, Störungstests, CI auf ARM64 | Zielserver |
-| M11 | YouTube: OAuth, Sendungen, Zeitpläne, Dauerbetrieb | Simulator | echte Schnittstelle |
+| M11 | YouTube: OAuth, Sendungen, Zeitpläne, Dauerbetrieb | Simulator, eine echte private Sendung | Zeitpläne und Dauerbetrieb am echten YouTube |
 | M12 | Aufbewahrung, Sicherung, Meldungen, Deployment | Produktions-Stack, Restore-Probe, Rückfall | externes Ziel, echte Zustellung |
-| M13 | Betrieb auf der Oracle-Instanz | Installation, HTTPS, Sicherung, lokaler Teststream auf dem Server | YouTube, externes Backup, Neustart, 24 Stunden |
+| M13 | Betrieb auf der Oracle-Instanz | Installation, HTTPS, Sicherung, lokale Teststreams und private YouTube-Sendung vom Server | öffentliche Sendung, externes Backup, Neustart, 24 Stunden |
 
 Den CI-Stand zeigen die Checks des Pull Requests.
 
@@ -143,4 +145,4 @@ nächster eng begrenzter Schritt. Niemals eine Planung als erledigt markieren.
 
 - Merge des Pull Requests; Domain; externes Sicherungsziel; Benachrichtigungsweg.
 - Freigabe der Löschfristen nach einem Probelauf im Control Center.
-- Freigabe des ersten privaten YouTube-Tests und gesondert des ersten öffentlichen Starts.
+- Freigabe des ersten öffentlichen Starts.
