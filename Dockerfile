@@ -5,7 +5,7 @@
 # postgis/postgis gibt es nur für amd64. Dieses Image läuft nativ auf amd64 und arm64 und
 # verwendet dieselbe PostgreSQL-Hauptversion, Distribution und PostGIS-Fassung wie zuvor;
 # vorhandene Datenvolumes bleiben verwendbar.
-FROM postgres:17-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 AS database
+FROM postgres:19-trixie@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8 AS database
 ARG POSTGIS_VERSION=3.7.0+dfsg-3.pgdg13+1
 # Das Archiv behält jede Fassung, damit der Build auch später dasselbe Ergebnis liefert.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
