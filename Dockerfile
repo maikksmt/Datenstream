@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 COPY infrastructure/initdb-postgis.sql /docker-entrypoint-initdb.d/10-postgis.sql
 
-FROM python:3.13.18-slim-trixie AS python-base
+FROM python:3.15.3-slim-trixie AS python-base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 # GeoDjango benötigt GEOS, GDAL und PROJ als Systembibliotheken.
@@ -75,7 +75,7 @@ COPY infrastructure/Caddyfile.stage /etc/caddy/Caddyfile
 COPY --from=frontend-build /app/dist /srv/frontend
 
 # Browser, virtueller Bildschirm und Encoder; der Runner selbst nutzt nur die Standardbibliothek.
-FROM python:3.13.18-slim-trixie AS runner
+FROM python:3.15.3-slim-trixie AS runner
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LANG=C.UTF-8
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
